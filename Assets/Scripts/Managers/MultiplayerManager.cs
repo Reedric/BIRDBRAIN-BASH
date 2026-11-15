@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.InputSystem.Users;
 using Unity.Collections;
@@ -52,6 +53,10 @@ public class MultiplayerManager : NetworkBehaviour
     // gamepad can still open the pause menu so the demo can be exited.
     private bool isDemoMode = false;
 
+    // Demo mode: how long the end screen shows before the next match starts on its own
+    private const float demoEndScreenDuration = 10f;
+    private float demoEndScreenTimer;
+
     // Track PlayerInput per player index so we can re-pair on reconnect
     private Dictionary<int, PlayerInput> playerInputMap = new();
 
@@ -96,11 +101,12 @@ public class MultiplayerManager : NetworkBehaviour
             return;
         }
 
-        instance.isKBMInput = DataTransferManager.isKBMInput;
+        // Null if a map scene was opened without going through the menus, which plays as a demo too
+        instance.isKBMInput = DataTransferManager.isKBMInput ?? new List<bool>();
         instance.selectedBirds = DataTransferManager.selectedBirds;
 
         // An empty isKBMInput list means the demo button was pressed (no human players)
-        isDemoMode = (isKBMInput == null || isKBMInput.Count == 0);
+        isDemoMode = isKBMInput.Count == 0;
 
         // Initialize the players
         InitializePlayers();
@@ -133,7 +139,7 @@ public class MultiplayerManager : NetworkBehaviour
         bool pausePressed = (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             || Gamepad.all.Any(pad => pad.startButton.wasPressedThisFrame);
 
-        if (pausePressed)
+        if (pausePressed && PauseMenu.Instance != null)
         {
             // Player 1's gamepad (Gamepad.all[0]) always owns the pause menu in demo mode
             PauseMenu.Instance.pausedPlayerID = 0;
@@ -141,6 +147,18 @@ public class MultiplayerManager : NetworkBehaviour
                 PauseMenu.Instance.Resume();
             else
                 PauseMenu.Instance.Pause();
+        }
+
+        // Nobody is there to ready up on the end screen, so after showing the winners for a bit the demo
+        // starts another match on a new map. Scaled time, so it waits while the pause menu is open.
+        if (GameManager.Instance != null && GameManager.Instance.gameState == GameManager.GameState.GameOver)
+        {
+            demoEndScreenTimer += Time.deltaTime;
+            if (demoEndScreenTimer >= demoEndScreenDuration)
+            {
+                demoEndScreenTimer = 0f;
+                SceneManager.LoadScene(GameSettings.EnsureInstance().PickMapScene());
+            }
         }
     }
 

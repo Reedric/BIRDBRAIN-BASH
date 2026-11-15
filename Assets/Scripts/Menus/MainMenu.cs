@@ -23,11 +23,6 @@ public class MainMenu : MonoBehaviour
     [Tooltip("Space between each section of the credits")]
     [SerializeField] private float creditsSectionSpacing = 200f;
 
-    [Header("Demo Mode")]
-    [Tooltip("The gameplay scene to load directly when entering demo/screensaver mode. " +
-             "Should be the actual match scene, not CharSelect or HowToPlay.")]
-    [SerializeField] private string gameSceneName = "Game";
-
     [Header("Aviary")]
     [SerializeField] private string aviarySceneName = "Aviary";
 
@@ -106,19 +101,21 @@ public class MainMenu : MonoBehaviour
     }
 
     /// <summary>
-    /// Starts demo/screensaver mode: skips CharSelect entirely and loads the game scene
+    /// Starts demo/screensaver mode: skips CharSelect and the tutorial and loads a random map
     /// with no human players. MultiplayerManager detects the empty isKBMInput list and
-    /// spawns 4 Hard-difficulty AI players. Player 1's gamepad can still open the pause menu.
+    /// spawns 4 Hard-difficulty AI players. Escape or any controller's start button opens the pause menu.
     /// </summary>
     public void DemoButton()
     {
+        // Always a local match, even if the online menu was opened earlier
         DataTransferManager.isLocal = true;
 
         // Empty list = 0 human players, which MultiplayerManager takes as the demo mode signal
         DataTransferManager.isKBMInput = new List<bool>();
         DataTransferManager.selectedBirds = new List<BirdType>();
 
-        SceneManager.LoadScene(gameSceneName);
+        // A random map from the rotation, the same as a local match
+        SceneManager.LoadScene(GameSettings.EnsureInstance().PickMapScene());
     }
 
     public void Quit()
