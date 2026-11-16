@@ -47,6 +47,7 @@ public class AIBehavior : MonoBehaviour
     [Tooltip("Euler offset applied to facing rotation. Use this if the model's forward axis isn't aligned with world +Z.")]
     public Vector3 rotationOffsetEuler = Vector3.zero; // local rotation adjustment for the prefab
     private bool isWalking = false; // Whether the AI is currently walking
+    private float lastWalkingTime = float.NegativeInfinity; // Last physics step the AI was moving
 
     private bool movementDisabled = false;
     private bool abilitiesDisabled = false;
@@ -173,6 +174,15 @@ public class AIBehavior : MonoBehaviour
         // Initialize target rotation to current rotation
         targetRotation = transform.rotation;
 
+        // Same as CharacterMovement: only X and Z are frozen on the prefabs, so knocks from the ball or other birds
+        // left the AI spinning on Y and walking sideways. Facing is handled by this script.
+        Rigidbody body = GetComponent<Rigidbody>();
+        if (body != null)
+        {
+            body.constraints |= RigidbodyConstraints.FreezeRotationY;
+            body.angularVelocity = Vector3.zero;
+        }
+
         // Get particle system for ground dust
         dustParticles = GetComponent<ParticleSystem>();
 
@@ -230,7 +240,12 @@ public class AIBehavior : MonoBehaviour
 
         // Check if AI is moving
         Rigidbody rb = GetComponent<Rigidbody>();
-        isWalking = new Vector2(rb.linearVelocity.x, rb.linearVelocity.z).magnitude >= 0.1f;
+        // Takes a moment of standing still to count as stopped. The AI stops dead whenever it gets near its target, so
+        // while chasing a moving ball it flicked between moving and stopped, and each flick started the idle blend
+        // (long on some birds, like the crow), leaving it skating along in its idle pose.
+        if (new Vector2(rb.linearVelocity.x, rb.linearVelocity.z).magnitude >= 0.1f)
+            lastWalkingTime = Time.fixedTime;
+        isWalking = Time.fixedTime - lastWalkingTime < 0.1f;
 
         // Ensure animator is assigned
         if (animator == null)

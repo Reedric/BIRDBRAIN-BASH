@@ -19,6 +19,10 @@ public class Slipping : MonoBehaviour
         if (other.gameObject.tag == "Player" || other.gameObject.tag == "AI")
         {
             other.gameObject.GetComponent<Rigidbody>().AddForce(transform.forward * 10f, ForceMode.Acceleration);
+
+            // Player movement brakes hard to stay snappy, so let it know to keep the slide going on the ice
+            if (other.TryGetComponent(out CharacterMovement movement))
+                movement.MarkSlippery();
         }
     }
 }

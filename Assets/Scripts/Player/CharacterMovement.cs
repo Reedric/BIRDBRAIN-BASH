@@ -18,7 +18,32 @@ public class CharacterMovement : NetworkBehaviour
     public Animator animator; // optional animator for player character
     private bool isWalking = false; // computed each frame for animation
 
-    private float directionChangeWeight = 15f; // How quickly the character can change direction
+    // The times below are in seconds rather than raw accelerations, so every bird feels the same no matter its speed
+    // (a hummingbird and a dodo both take groundAccelTime to get going, they just end up at different speeds).
+    [Header("Movement Feel")]
+    [Tooltip("Seconds to go from standing still to full speed on the ground. Lower is snappier, higher is floatier.")]
+    [SerializeField] private float groundAccelTime = 0.12f;
+    [Tooltip("Seconds to go from full speed to a stop on the ground after letting go. Lower means less sliding.")]
+    [SerializeField] private float groundStopTime = 0.1f;
+    [Tooltip("Seconds to reach full speed in the air.")]
+    [SerializeField] private float airAccelTime = 0.3f;
+    [Tooltip("Seconds to stop in the air after letting go. Kept long so jumps carry their momentum.")]
+    [SerializeField] private float airStopTime = 0.5f;
+    [Tooltip("How fast the direction of travel can curve towards the stick on the ground (degrees/s). Makes turns arc instead of snapping.")]
+    [SerializeField] private float groundTurnSpeed = 720f;
+    [Tooltip("How fast the direction of travel can curve towards the stick in the air (degrees/s).")]
+    [SerializeField] private float airTurnSpeed = 360f;
+    [Tooltip("Turns sharper than this many degrees brake and pivot on the spot instead of arcing round.")]
+    [SerializeField] private float pivotAngle = 120f;
+    [Tooltip("Slowest the body turns to face where it's going (degrees/s). Big turns go faster than this, eased by rotationSpeed.")]
+    [SerializeField] private float facingTurnSpeed = 900f;
+    [Tooltip("How quickly a push from an ability (going faster than max speed) wears off (units/s squared). Kept low so knockbacks still carry.")]
+    [SerializeField] private float overspeedDeceleration = 20f;
+    [Tooltip("Acceleration and braking while standing on a slippery surface like ice (units/s squared).")]
+    [SerializeField] private float slipperyTraction = 15f;
+
+    private float lastSlipperyTime = float.NegativeInfinity; // Last physics step this character was on a slippery surface
+    private float lastWalkingTime = float.NegativeInfinity; // Last physics step the character looked like it was walking
     private Coroutine buffCoroutine; // Reference to the currently active buff coroutine
 
     private PlayerInput playerInput; // Input of the player for local multiplayer functionality
@@ -95,6 +120,15 @@ public class CharacterMovement : NetworkBehaviour
         // Get the Rigidbody of the character
         rb = GetComponent<Rigidbody>();
         dustParticles = GetComponent<ParticleSystem>();
+
+        // The prefabs only freeze X and Z rotation, so a ball or another bird clipping the capsule off-centre sets it
+        // spinning on Y. Angular drag is tiny, so that spin lasts for ages and keeps twisting the bird away from where
+        // it's facing, which is what made birds walk sideways. Facing is handled entirely by this script anyway.
+        rb.constraints |= RigidbodyConstraints.FreezeRotationY;
+        rb.angularVelocity = Vector3.zero;
+
+        // Start facing the way the prefab spawned (otherwise this is an all-zero quaternion until the first input)
+        targetRotation = transform.rotation;
 
         yield return new WaitUntil(() => GameManager.Instance != null);
         if (GameManager.Instance.isLocal) playerInput = GetComponent<PlayerInput>();
@@ -286,33 +320,84 @@ public class CharacterMovement : NetworkBehaviour
             if (inputInverted) movementInput = -movementInput; // Macaw's Flip Flap
         }
 
-        // Update the current direction and speed of the character based on player input
-        // christofort: added check for canMove to be true
-        if (!movementInput.Equals(Vector2.zero) && canMove)
-        {
-            // Calculate new velocity, ensure it doesn't exceed max ground or air speed, then assign the velocity
-            Vector2 newVelocity = new Vector2(rb.linearVelocity.x, rb.linearVelocity.z) + movementInput * Time.fixedDeltaTime * directionChangeWeight;
+        Vector2 input = Vector2.ClampMagnitude(movementInput, 1f);
+        bool hasInput = input.sqrMagnitude > 0.01f; // past a 0.1 stick deadzone
+        bool slippery = Time.fixedTime - lastSlipperyTime < 0.1f;
+        bool overspeed = false;
 
-            // If on the ground and new velocity exceeds max ground speed, cap the speed
-            if (grounded && newVelocity.magnitude > maxGroundSpeed)
+        // christofort: added check for canMove to be true (abilities like dashes take over the velocity while it's false)
+        if (canMove)
+        {
+            Vector2 currentVelocity = new Vector2(rb.linearVelocity.x, rb.linearVelocity.z);
+            float currentSpeed = currentVelocity.magnitude;
+            float maxSpeed = grounded ? maxGroundSpeed : maxAirSpeed;
+            Vector2 targetVelocity = input * maxSpeed;
+
+            // Rates come from the bird's normal top speed, so a stun that drops max speed to 0 still stops it quickly
+            float baseSpeed = Mathf.Max(grounded ? baseMaxGroundSpeed : baseMaxAirSpeed, maxSpeed, 1f);
+            float accelRate = baseSpeed / Mathf.Max(grounded ? groundAccelTime : airAccelTime, 0.01f);
+            float stopRate = baseSpeed / Mathf.Max(grounded ? groundStopTime : airStopTime, 0.01f);
+            float turnRate = (grounded ? groundTurnSpeed : airTurnSpeed) * Mathf.Deg2Rad;
+            overspeed = currentSpeed > Mathf.Max(maxSpeed, baseSpeed) + 0.5f;
+
+            Vector2 newVelocity;
+            if (slippery)
             {
-                newVelocity.Normalize();
-                newVelocity *= maxGroundSpeed;
+                // On ice, keep the slide
+                newVelocity = Vector2.MoveTowards(currentVelocity, targetVelocity, slipperyTraction * Time.fixedDeltaTime);
             }
-            // Else if in the air and new velocity exceeds max air speed, cap the speed
-            else if (!grounded && newVelocity.magnitude > maxAirSpeed)
+            else if (overspeed)
             {
-                newVelocity.Normalize();
-                newVelocity *= maxAirSpeed;
+                // Knocked back or boosted by an ability, let it carry for a bit
+                newVelocity = Vector2.MoveTowards(currentVelocity, targetVelocity, overspeedDeceleration * Time.fixedDeltaTime);
+            }
+            else if (!hasInput || currentSpeed < 0.15f * baseSpeed
+                || Vector2.Angle(currentVelocity, targetVelocity) > pivotAngle)
+            {
+                // Starting from a stand, letting go, or turning right around: head straight for the new velocity.
+                // Turning around brakes through zero rather than looping, so quick back-and-forth stays snappy.
+                float rate = targetVelocity.sqrMagnitude > currentVelocity.sqrMagnitude ? accelRate : stopRate;
+                newVelocity = Vector2.MoveTowards(currentVelocity, targetVelocity, rate * Time.fixedDeltaTime);
+            }
+            else
+            {
+                // Already moving and changing direction: curve the velocity round instead of cutting across the
+                // corner. Turns become a quick arc the body can follow, rather than an instant change of direction.
+                float rate = targetVelocity.sqrMagnitude > currentVelocity.sqrMagnitude ? accelRate : stopRate;
+                Vector3 curved = Vector3.RotateTowards(
+                    new Vector3(currentVelocity.x, 0f, currentVelocity.y),
+                    new Vector3(targetVelocity.x, 0f, targetVelocity.y),
+                    turnRate * Time.fixedDeltaTime,
+                    rate * Time.fixedDeltaTime);
+                newVelocity = new Vector2(curved.x, curved.z);
             }
 
             rb.linearVelocity = new Vector3(newVelocity.x, rb.linearVelocity.y, newVelocity.y);
-            
-            // Rotate to face movement direction (unless overridden by another script)
-            if (!overrideRotation && movementInput.magnitude > 0.1f)
+        }
+
+        // Pick the way to face (unless overridden by another script)
+        if (canMove && !overrideRotation && hasInput)
+        {
+            Vector2 planarVelocity = new Vector2(rb.linearVelocity.x, rb.linearVelocity.z);
+            bool movingWithInput = !slippery && !overspeed && planarVelocity.magnitude > 0.5f;
+            Vector2? faceDirection = input;
+
+            if (movingWithInput && Vector2.Dot(planarVelocity, input) > 0f)
             {
-                Vector3 movementDirection = new Vector3(movementInput.x, 0, movementInput.y);
-                Quaternion baseRotation = Quaternion.LookRotation(movementDirection);
+                // Face where the bird is actually going, so the body always lines up with its feet. Facing the stick
+                // made the body snap round while the bird was still travelling the old way.
+                faceDirection = planarVelocity;
+            }
+            else if (movingWithInput && input.magnitude < 0.5f)
+            {
+                // A small push against the way we're going is the stick springing back to the middle after letting
+                // go, not a real turn. Facing it left the bird pointing sideways or backwards as it stopped.
+                faceDirection = null;
+            }
+
+            if (faceDirection.HasValue)
+            {
+                Quaternion baseRotation = Quaternion.LookRotation(new Vector3(faceDirection.Value.x, 0f, faceDirection.Value.y));
 
                 if (rotationOffsetEuler != Vector3.zero)
                 {
@@ -324,15 +409,27 @@ public class CharacterMovement : NetworkBehaviour
         }
 
         // Apply rotation (either from movement or override)
-        if (!overrideRotation ||
-            Vector3.Distance(transform.eulerAngles, targetRotation.eulerAngles) > 0.1f)
+        if (overrideRotation)
         {
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.fixedDeltaTime);
+            if (Vector3.Distance(transform.eulerAngles, targetRotation.eulerAngles) > 0.1f)
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.fixedDeltaTime);
+        }
+        else
+        {
+            // Eased like before (big turns start fast and settle), but never slower than facingTurnSpeed, so the
+            // body keeps up with the velocity curving round and doesn't lag behind sideways
+            float angle = Quaternion.Angle(transform.rotation, targetRotation);
+            float step = Mathf.Max(facingTurnSpeed * Time.fixedDeltaTime, angle * rotationSpeed * Time.fixedDeltaTime);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRotation, step);
         }
 
-        // update walking flag for animator
-        Rigidbody localRb = rb; // alias for clarity
-        isWalking = new Vector2(localRb.linearVelocity.x, localRb.linearVelocity.z).magnitude > 0.1f;
+        // update walking flag for animator. Holding the stick counts as walking, and it takes a moment of standing
+        // still to stop, so turning around (which passes through zero speed) doesn't flick the legs to idle. Those
+        // flickers kicked off the idle blend, and the bird would skate along in its idle pose until it finished.
+        float planarSpeed = new Vector2(rb.linearVelocity.x, rb.linearVelocity.z).magnitude;
+        if (planarSpeed > 0.2f || (canMove && hasInput))
+            lastWalkingTime = Time.fixedTime;
+        isWalking = Time.fixedTime - lastWalkingTime < 0.08f;
         if (animator != null)
         {
             animator.SetBool("isWalking", isWalking);
@@ -371,6 +468,12 @@ public class CharacterMovement : NetworkBehaviour
     public void SetJumpHeld(bool held)
     {
         networkedJumpHeld = held;
+    }
+
+    // Called every physics step by slippery surfaces (see Slipping), so the character keeps sliding on them.
+    public void MarkSlippery()
+    {
+        lastSlipperyTime = Time.fixedTime;
     }
 
     // Flips this player's online movement input (Macaw's Flip Flap).
