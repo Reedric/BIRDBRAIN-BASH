@@ -113,6 +113,7 @@ public class ScoreManager : NetworkBehaviour
     private bool outCheckPending; // guard against multiple outCheck coroutines
     private bool pointIntercepted;
     private float lastInterceptTime = -10f; // When a defensive ability last saved a landing
+    private Vector3 outLandingPoint; // Where the ball first touched out, for the OUT / TOUCH marker
 
     private GameObject lastPhysicalTouchLocal;
     private NetworkVariable<ulong> lastPhysicalTouchNet = new();
@@ -240,6 +241,7 @@ public class ScoreManager : NetworkBehaviour
             side2Score += 1;
             UpdateScoreDisplay(side2ScoreUI, side2Score);
             inPlay = false;
+            ShowPointCall(PointCall.In, collision.GetContact(0).point);
             // Debug.Log("side 2 scored! points: " + side2Score);
             RightScored.Invoke();
             StartCoroutine(PlaySounds(false));
@@ -266,6 +268,7 @@ public class ScoreManager : NetworkBehaviour
             side1Score += 1;
             UpdateScoreDisplay(side1ScoreUI, side1Score);
             inPlay = false;
+            ShowPointCall(PointCall.In, collision.GetContact(0).point);
             // Debug.Log("side 1 scored! points: " + side1Score);
             LeftScored.Invoke();
             StartCoroutine(PlaySounds(true));
@@ -276,6 +279,7 @@ public class ScoreManager : NetworkBehaviour
         else if (collision.gameObject.CompareTag("Out") && inPlay && !outCheckPending)
         {
             outCheckPending = true;
+            outLandingPoint = collision.GetContact(0).point;
             StartCoroutine(outCheck());
         }
     }
@@ -336,6 +340,12 @@ public class ScoreManager : NetworkBehaviour
             if (!TryGetSide(touchSource, out bool touchedByLeft))
                 touchedByLeft = gameManager.leftAttack;
 
+            // OUT if the team that played the ball hit it out. TOUCH if the other team touched it on the way (a block,
+            // or the ball bouncing off one of them), which is why that team loses the point.
+            bool touched = gameManager.gameState == GameManager.GameState.Blocked
+                || (TryGetSide(gameManager.lastHit, out bool lastHitterOnLeft) && lastHitterOnLeft != touchedByLeft);
+            PointCall call = touched ? PointCall.Touch : PointCall.Out;
+
             {
                 Vector3 contactPoint = ballRb != null
                     ? ballRb.position
@@ -357,6 +367,8 @@ public class ScoreManager : NetworkBehaviour
                     inPlay = false;
                     lastPhysicalTouch = null;
 
+                    ShowPointCall(call, outLandingPoint);
+
                     // Same as a point scored on the court, so score listeners (e.g. Ostrich) hear about it
                     RightScored.Invoke();
                     StartCoroutine(PlaySounds(false));
@@ -368,6 +380,7 @@ public class ScoreManager : NetworkBehaviour
                     UpdateScoreDisplay(side1ScoreUI, side1Score);
                     inPlay = false;
                     lastPhysicalTouch = null;
+                    ShowPointCall(call, outLandingPoint);
 
                     LeftScored.Invoke();
                     StartCoroutine(PlaySounds(true));
@@ -386,6 +399,7 @@ public class ScoreManager : NetworkBehaviour
         if (!NetworkSession.HasAuthority || !inPlay || outCheckPending) return;
 
         outCheckPending = true;
+        outLandingPoint = transform.position;
         StartCoroutine(outCheck());
     }
 
@@ -652,6 +666,19 @@ public class ScoreManager : NetworkBehaviour
     private void BeginEndTransitionRpc(bool leftSideJustWon)
     {
         StartCoroutine(TransitionToEnd(leftSideJustWon));
+    }
+
+    // Drops the IN / OUT / TOUCH marker over where the ball landed, on every machine
+    private void ShowPointCall(PointCall call, Vector3 landingPoint)
+    {
+        PointCallIndicator.Show(call, landingPoint);
+        if (NetworkSession.IsServer) ShowPointCallRpc(call, landingPoint);
+    }
+
+    [Rpc(SendTo.NotServer)]
+    private void ShowPointCallRpc(PointCall call, Vector3 landingPoint)
+    {
+        PointCallIndicator.Show(call, landingPoint);
     }
 
     [Rpc(SendTo.NotServer)]

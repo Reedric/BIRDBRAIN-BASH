@@ -654,6 +654,10 @@ public class BallInteract : NetworkBehaviour
 
             // Return a block touch
             blockTouch = true;
+
+            // It counts as this team touching the ball, so if it goes out from here, this team loses the point
+            // (a "TOUCH"). A full block or the next bump/set/spike is a newer touch, which replaces this one.
+            if (ScoreManager.Instance != null) ScoreManager.Instance.lastPhysicalTouch = gameObject;
             return false;
         }
     }
