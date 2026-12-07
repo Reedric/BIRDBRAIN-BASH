@@ -7809,12 +7809,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  maxGroundSpeed: 3
+  maxGroundSpeed: 4
   maxAirSpeed: 4
-  jumpForce: 4
+  jumpForce: 5
   rotationSpeed: 10
   rotationOffsetEuler: {x: 0, y: 0, z: 0}
   animator: {fileID: 8027817181727711834}
+  groundAccelTime: 0.12
+  groundStopTime: 0.1
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -7869,7 +7879,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 0
-  _cooldownTime: 20
+  _cooldownTime: 15
 --- !u!114 &6188390117574024430
 MonoBehaviour:
   m_ObjectHideFlags: 0

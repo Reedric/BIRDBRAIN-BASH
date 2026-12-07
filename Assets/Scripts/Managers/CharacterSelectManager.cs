@@ -1426,32 +1426,11 @@ public class CharacterSelectManager : MonoBehaviour
         };
     }
 
+    // Null for random (BirdType.OTHER)
     private BirdData GetBirdData(BirdType birdType)
     {
-        return birdType switch
-        {
-            BirdType.PENGUIN => database.GetBirdData("Penguin"),
-            BirdType.CROW => database.GetBirdData("Crow"),
-            BirdType.SCISSORTAIL => database.GetBirdData("Scissortail"),
-            BirdType.LOVEBIRD => database.GetBirdData("Lovebird"),
-            BirdType.DODO => database.GetBirdData("Dodo"),
-            BirdType.PELICAN => database.GetBirdData("Pelican"),
-            BirdType.SEAGULL => database.GetBirdData("Seagull"),
-            BirdType.OWL => database.GetBirdData("Owl"),
-            BirdType.TOUCAN => database.GetBirdData("Toucan"),
-            BirdType.PUKEKO => database.GetBirdData("Pukeko"),
-            BirdType.KIWI => database.GetBirdData("Kiwi"),
-            BirdType.CHICKEN => database.GetBirdData("Chicken"),
-            BirdType.OSTRICH => database.GetBirdData("Ostrich"),
-            BirdType.EAGLE => database.GetBirdData("Eagle"),
-            BirdType.MACAW => database.GetBirdData("Macaw"),
-            BirdType.PHOENIX => database.GetBirdData("Phoenix"),
-            BirdType.ROBOPIGEON => database.GetBirdData("31rd"),
-            BirdType.HUMMINGBIRD => database.GetBirdData("Hummingbird"),
-            BirdType.SHIMAENAGA => database.GetBirdData("Shima Enaga"),
-            BirdType.OTHER => new BirdData(),
-            _ => null
-        };
+        BirdDatabase birdDatabase = database != null ? database : BirdDatabase.Instance;
+        return birdDatabase != null ? birdDatabase.GetBirdData(birdType) : null;
     }
 
     private CanvasGroup GetPlayerOverlay(int playerIndex)
@@ -1478,39 +1457,51 @@ public class CharacterSelectManager : MonoBehaviour
         BirdType bird = GetSelectedBird(playerIndex);
         BirdData data = GetBirdData(bird);
 
+        // Random shows empty bars
+        int speedBars = data != null ? BirdData.ToBars(data.groundSpeed) : 0;
+        int jumpBars = data != null ? BirdData.ToBars(data.jumpForce) : 0;
+        int strengthBars = data != null ? BirdData.ToBars(data.strength) : 0;
+
         // Update overlay using bird data
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < BirdData.MaxStatBars; i++)
         {
-            // Speed
-            if (i < data.groundSpeed)
-            {
-                speedIndicators.Find("Speed" + (i + 1)).GetComponent<RawImage>().texture = spIndicator;
-            }
-            else
-            {
-                speedIndicators.Find("Speed" + (i + 1)).GetComponent<RawImage>().texture = eIndicator;
-            }
-
-            // Jump
-            if (i < data.jumpForce)
-            {
-                jumpIndicators.Find("Jump" + (i + 1)).GetComponent<RawImage>().texture = jIndicator;
-            }
-            else
-            {
-                jumpIndicators.Find("Jump" + (i + 1)).GetComponent<RawImage>().texture = eIndicator;
-            }
-
-            // Strength
-            if (i < data.strength)
-            {
-                strengthIndicators.Find("Strength" + (i + 1)).GetComponent<RawImage>().texture = strIndicator;
-            }
-            else
-            {
-                strengthIndicators.Find("Strength" + (i + 1)).GetComponent<RawImage>().texture = eIndicator;
-            }
+            speedIndicators.Find("Speed" + (i + 1)).GetComponent<RawImage>().texture = i < speedBars ? spIndicator : eIndicator;
+            jumpIndicators.Find("Jump" + (i + 1)).GetComponent<RawImage>().texture = i < jumpBars ? jIndicator : eIndicator;
+            strengthIndicators.Find("Strength" + (i + 1)).GetComponent<RawImage>().texture = i < strengthBars ? strIndicator : eIndicator;
         }
+
+        // Abilities, for an overlay that has somewhere to show them. Add any of these as children of the overlay
+        // (they can be nested) and they fill themselves in: OffensiveName, OffensiveDescription, OffensiveIcon,
+        // and the same three starting with Defensive.
+        ShowAbility(overlay.transform, "Offensive", data != null ? data.offensive : null);
+        ShowAbility(overlay.transform, "Defensive", data != null ? data.defensive : null);
+    }
+
+    private static void ShowAbility(Transform overlay, string prefix, AbilityInfo ability)
+    {
+        TMP_Text nameText = FindDescendant(overlay, prefix + "Name")?.GetComponent<TMP_Text>();
+        if (nameText != null) nameText.text = ability != null ? ability.name : "?";
+
+        TMP_Text descriptionText = FindDescendant(overlay, prefix + "Description")?.GetComponent<TMP_Text>();
+        if (descriptionText != null) descriptionText.text = ability != null ? ability.FormattedDescription : "";
+
+        RawImage iconImage = FindDescendant(overlay, prefix + "Icon")?.GetComponent<RawImage>();
+        if (iconImage != null)
+        {
+            iconImage.texture = ability != null ? ability.icon : null;
+            iconImage.enabled = iconImage.texture != null;
+        }
+    }
+
+    private static Transform FindDescendant(Transform parent, string childName)
+    {
+        foreach (Transform child in parent)
+        {
+            if (child.name == childName) return child;
+            Transform found = FindDescendant(child, childName);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     private void CheckOverlayToggle(int playerIndex)

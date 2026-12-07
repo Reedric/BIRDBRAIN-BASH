@@ -1,3 +1,5 @@
+using System;
+using System.Reflection;
 using UnityEngine;
 
 /// <summary>
@@ -183,6 +185,32 @@ public abstract class BirdAbility : MonoBehaviour
 
         AIBehavior aiBehavior = GetComponent<AIBehavior>();
         return aiBehavior != null ? aiBehavior.playerID : -1;
+    }
+
+    // Set from the bird's BirdData when it spawns (see BirdData.ApplyTo), so the menus show the same cooldown as the game
+    public void SetCooldownTime(float seconds) { _cooldownTime = Mathf.Max(0f, seconds); }
+
+    public float CooldownTime => _cooldownTime;
+
+    /// Sets one of this ability's number fields by name, for the values in the bird's BirdData (durations, counts...),
+    /// so the numbers shown in the menus are the ones used in game. Returns false if there's no such float or int field.
+    public bool TrySetValue(string fieldName, float value)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+        for (Type type = GetType(); type != null && type != typeof(BirdAbility); type = type.BaseType)
+        {
+            FieldInfo field = type.GetField(fieldName, flags);
+            if (field == null) continue;
+
+            if (field.FieldType == typeof(float)) field.SetValue(this, value);
+            else if (field.FieldType == typeof(int)) field.SetValue(this, Mathf.RoundToInt(value));
+            else return false;
+
+            return true;
+        }
+
+        return false;
     }
 
     public void SetAbilitiesDisabled(bool disabled) { _abilitiesDisabled = disabled; }

@@ -43,7 +43,6 @@ public class MultiplayerManager : NetworkBehaviour
     // How long to wait for a controller to be connected before giving up
     [SerializeField] private float controllerWaitTimeout = 10f;
 
-    private CharacterManager cManager; // Instance of character manager
     private static MultiplayerManager instance; // Singleton reference to the manager
     private List<bool> isKBMInput; // List of inputs for players (true is KBM, false is Controller) [Only ONE KBM allowed]
     private List<BirdType> selectedBirds; // List of birds each player selected
@@ -83,9 +82,6 @@ public class MultiplayerManager : NetworkBehaviour
             instance = this;
             // DontDestroyOnLoad(gameObject);
         }
-
-        // Debug.Log("Getting character manager...");
-        cManager = GetComponent<CharacterManager>();
 
         // Subscribe to device changes to handle disconnects and reconnects
         InputSystem.onDeviceChange += OnDeviceChange;
@@ -253,7 +249,7 @@ public class MultiplayerManager : NetworkBehaviour
             selectedBirds[playerIndex] = type;
         }
 
-        GameObject bird = Instantiate(GetBirdModel(type, true, false));
+        GameObject bird = Instantiate(GetBirdModel(type, true));
         int spawnSlot = GetSpawnSlot(playerIndex);
 
         // Place the bird before spawning it so clients don't see it slide over from somewhere else
@@ -413,7 +409,7 @@ public class MultiplayerManager : NetworkBehaviour
             }
 
             // Get the prefab for this player
-            GameObject birdPrefab = GetBirdModel(type, true, isKBMInput[playerCount]);
+            GameObject birdPrefab = GetBirdModel(type, true);
 
             PlayerInput player;
             if (kbm)
@@ -561,72 +557,40 @@ public class MultiplayerManager : NetworkBehaviour
         return null;
     }
 
-    GameObject GetBirdModel(BirdType type, bool isPlayer, bool isKBM)
+    // The prefab for a bird, from its BirdData. Keyboard players use the same one as controller players:
+    // InitializeKeyboardPlayer pairs it with the keyboard, and the networking parts are switched off in local
+    // matches (see MakePlayer). So every bird has one player prefab, with all of its abilities.
+    // The AI prefab can be null, for birds that don't have one yet (see AIBirdBuilder).
+    GameObject GetBirdModel(BirdType type, bool isPlayer)
     {
-        // Get the model from Character Manager dependent on the bird type chosen
-        switch (type)
+        BirdData data = BirdDatabase.Get(type);
+        if (data == null || data.playerPrefab == null)
         {
-            case BirdType.PENGUIN:
-                if (!isPlayer) return cManager.PenguinAI;
-                return isKBM ? cManager.PenguinKBM : cManager.PenguinC;
-            case BirdType.SEAGULL:
-                if (!isPlayer) return cManager.SeagullAI;
-                return isKBM ? cManager.SeagullKBM : cManager.SeagullC;
-            case BirdType.LOVEBIRD:
-                if (!isPlayer) return cManager.LovebirdAI;
-                return isKBM ? cManager.LovebirdKBM : cManager.LovebirdC;
-            case BirdType.TOUCAN:
-                if (!isPlayer) return cManager.ToucanAI;
-                return isKBM ? cManager.ToucanKBM : cManager.ToucanC;
-            case BirdType.PUKEKO:
-                if (!isPlayer) return cManager.PukekoAI;
-                return isKBM ? cManager.PukekoKBM : cManager.PukekoC;
-            case BirdType.SCISSORTAIL:
-                if (!isPlayer) return cManager.ScissortailAI;
-                return isKBM ? cManager.ScissortailKBM : cManager.ScissortailC;
-            case BirdType.DODO:
-                if (!isPlayer) return cManager.DodoAI;
-                return isKBM ? cManager.DodoKBM : cManager.DodoC;
-            case BirdType.PELICAN:
-                if (!isPlayer) return cManager.PelicanAI;
-                return isKBM ? cManager.PelicanKBM : cManager.PelicanC;
-            case BirdType.CHICKEN:
-                if (!isPlayer) return cManager.ChickenAI;
-                return isKBM ? cManager.ChickenKBM : cManager.ChickenC;
-            case BirdType.OSTRICH:
-                if (!isPlayer) return cManager.OstrichAI;
-                return isKBM ? cManager.OstrichKBM : cManager.OstrichC;
-            case BirdType.CROW:
-                if (!isPlayer) return cManager.CrowAI;
-                return isKBM ? cManager.CrowKBM : cManager.CrowC;
-            case BirdType.EAGLE:
-                if (!isPlayer) return cManager.EagleAI;
-                return isKBM ? cManager.EagleKBM : cManager.EagleC;
-            case BirdType.KIWI:
-                if (!isPlayer) return cManager.KiwiAI;
-                return isKBM ? cManager.KiwiKBM : cManager.KiwiC;
-            case BirdType.OWL:
-                if (!isPlayer) return cManager.OwlAI;
-                return isKBM ? cManager.OwlKBM : cManager.OwlC;
-            case BirdType.MACAW:
-                if (!isPlayer) return cManager.MacawAI;
-                return isKBM ? cManager.MacawKBM : cManager.MacawC;
-            case BirdType.PHOENIX:
-                if (!isPlayer) return cManager.PhoenixAI;
-                return isKBM ? cManager.PhoenixKBM : cManager.PhoenixC;
-            case BirdType.ROBOPIGEON:
-                if (!isPlayer) return cManager.RobopigeonAI;
-                return isKBM ? cManager.RobopigeonKBM : cManager.RobopigeonC;
-            case BirdType.HUMMINGBIRD:
-                if (!isPlayer) return cManager.HummingbirdAI;
-                return isKBM ? cManager.HummingbirdKBM : cManager.HummingbirdC;
-            case BirdType.SHIMAENAGA:
-                if (!isPlayer) return cManager.ShimaenagaAI;
-                return isKBM ? cManager.ShimaenagaKBM : cManager.ShimaenagaC;
-            default:
-                if (!isPlayer) return cManager.PenguinAI;
-                return isKBM ? cManager.PenguinKBM : cManager.PenguinC;
+            Debug.LogError($"MultiplayerManager: {type} has no BirdData with a player prefab. Using Penguin instead.");
+            data = BirdDatabase.Get(BirdType.PENGUIN);
         }
+
+        return isPlayer ? data.playerPrefab : data.aiPrefab;
+    }
+
+    // An AI bird to fill an empty slot. Online, only birds with an AI prefab can be used (see AIBirdBuilder).
+    GameObject CreateRandomAI(out BirdType birdType)
+    {
+        bool online = !DataTransferManager.isLocal;
+        List<BirdData> candidates = BirdDatabase.Instance.birds
+            .Where(data => data != null && data.birdType != BirdType.OTHER && data.playerPrefab != null
+                && (data.aiPrefab != null || !online))
+            .ToList();
+
+        BirdData chosen = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+        birdType = chosen.birdType;
+
+        if (chosen.aiPrefab != null)
+            return Instantiate(chosen.aiPrefab);
+
+        // A template for the AI's settings, from a bird that has a proper AI prefab
+        GameObject template = BirdDatabase.Instance.birds.FirstOrDefault(data => data != null && data.aiPrefab != null)?.aiPrefab;
+        return AIBirdBuilder.CreateFromPlayerPrefab(chosen.playerPrefab, template);
     }
 
     void MakePlayer(GameObject player, int playerIndex)
@@ -636,7 +600,7 @@ public class MultiplayerManager : NetworkBehaviour
         // Local or online multiplayer components
         if (GameManager.Instance.isLocal)
         {
-            // Not every prefab has these. The KBM birds never go online, for example.
+            // Switched off for local play (they only matter online)
             if (player.TryGetComponent(out NetworkTransform networkTransform)) networkTransform.enabled = false;
             if (player.TryGetComponent(out PlayerNetworkController networkController)) networkController.enabled = false;
         }
@@ -659,6 +623,9 @@ public class MultiplayerManager : NetworkBehaviour
             // Court side is based on the team arrangement,
             // not simply whether playerIndex < 2.
             ballInteract.onLeft = onLeft;
+
+            // Stats and ability timings come from the bird's BirdData, the same numbers the menus show
+            BirdDatabase.Get(ballInteract.GetBirdType())?.ApplyTo(player);
         }
 
         // Spawn
@@ -741,22 +708,14 @@ public class MultiplayerManager : NetworkBehaviour
     {
         // Random bird
 
-        BirdType birdType =
-            (BirdType)(int)(UnityEngine.Random.value * 11);
+        GameObject ai = CreateRandomAI(out BirdType birdType);
 
-        GameObject aiModel =
-            GetBirdModel(birdType, false, false);
-
-        // Fallback if AI model does not exist.
-        if (aiModel == null)
+        // Fallback if the AI could not be made
+        if (ai == null)
         {
-            aiModel = cManager.PenguinAI;
             birdType = BirdType.PENGUIN;
+            ai = Instantiate(GetBirdModel(BirdType.PENGUIN, false));
         }
-
-        // Create AI
-
-        GameObject ai = Instantiate(aiModel);
 
         if (!ai.activeInHierarchy)
             ai.SetActive(true);
@@ -782,6 +741,9 @@ public class MultiplayerManager : NetworkBehaviour
 
         aiBehavior.onLeft = onLeft;
         aiBehavior.playerID = playerIndex;
+
+        // Stats and ability timings come from the bird's BirdData, the same numbers the menus show
+        BirdDatabase.Get(birdType)?.ApplyTo(ai);
 
     // Difficulty
 

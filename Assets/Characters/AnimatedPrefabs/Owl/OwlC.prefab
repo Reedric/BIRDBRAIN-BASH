@@ -283,12 +283,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  maxGroundSpeed: 7
-  maxAirSpeed: 7
+  maxGroundSpeed: 6
+  maxAirSpeed: 6
   jumpForce: 6
   rotationSpeed: 10
   rotationOffsetEuler: {x: 0, y: 180, z: 0}
   animator: {fileID: 0}
+  groundAccelTime: 0.12
+  groundStopTime: 0.1
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -311,7 +321,7 @@ MonoBehaviour:
   onLeft: 0
   interactionRadius: 3
   animator: {fileID: 0}
-  spikeStat: 7
+  spikeStat: 6
   birdType: 7
   playerID: 0
 --- !u!95 &2123106849859140994

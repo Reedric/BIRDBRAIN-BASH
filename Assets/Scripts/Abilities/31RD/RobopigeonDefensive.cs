@@ -10,7 +10,6 @@ public class RobopigeonDefensive : BirdAbility
     [SerializeField] private GameObject despawnVFXPrefab;
     [SerializeField] private float miniScale = 0.2f;
     [SerializeField] private float duration = 10f;
-    [SerializeField] private float cooldownAfterDuration = 40f;
     [SerializeField] private float miniGroundSpeed = 4f;
     [SerializeField] private float miniJumpForce = 4f;
     [SerializeField] private float miniStrength = 4f;
@@ -23,8 +22,9 @@ public class RobopigeonDefensive : BirdAbility
     {
         ballInteract = GetComponent<BallInteract>();
         AbilitySlot = AbilitySlot.Defensive;
-        _cooldownTime = 0f; // Start cooldown manually after the minion expires.
+        _delayCooldownStart = true; // The cooldown starts once the minion is gone
     }
+
 
     protected override bool Activate()
     {
@@ -170,7 +170,7 @@ public class RobopigeonDefensive : BirdAbility
         if (ballInteract != null)
         {
             int playerID = ballInteract.playerID;
-            StartCooldown(cooldownAfterDuration);
+            BeginCooldown();
 
             if (HUDManager.Instance == null)
             {
@@ -182,8 +182,8 @@ public class RobopigeonDefensive : BirdAbility
             }
             else
             {
-                Debug.Log($"[RobopigeonDefensive] Triggering defensive cooldown for player {playerID} duration {cooldownAfterDuration}s.");
-                HUDManager.Instance.TriggerDefensiveCooldown(playerID, cooldownAfterDuration);
+                Debug.Log($"[RobopigeonDefensive] Triggering defensive cooldown for player {playerID} duration {_cooldownTime}s.");
+                HUDManager.Instance.TriggerDefensiveCooldown(playerID, _cooldownTime);
             }
         }
     }

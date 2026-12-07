@@ -12,18 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9d5e324aebf6c04b82581d8efbd45af, type: 3}
   m_Name: Lovebird
   m_EditorClassIdentifier: 
+  birdType: 3
   birdName: Lovebird
   icon: {fileID: 2800000, guid: e2ec55d6bf069aa4e9bc9ae063f3c3ac, type: 3}
   description: "Lovebird is a hopeless romantic searching for true love! In a dating
     scene full of twerking and deadbeat dads, Lovebird just wants to find someone
     who\u2019ll seductively wiggle their feathers the good-ol\u2019-fashioned way."
-  offensiveAbility: Lovebomb - Enamor enemies and make them walk slowly towards you
-    for a brief duration, during which they cannot move freely. (10s cooldown, effect
-    lasts 1s)
-  offensiveIcon: {fileID: 2800000, guid: ba3c60570e481c74ab89d9ee015bed4b, type: 3}
-  defensiveAbility: "Romantic Rush - Slingshot to your ally bird\u2019s position.
-    (6s cooldown)"
-  defensiveIcon: {fileID: 2800000, guid: 2018f15563f048e4890de7949cc63aef, type: 3}
-  groundSpeed: 4
-  jumpForce: 6
+  playerPrefab: {fileID: 2869351363455805281, guid: 5befbfa688c3642409a25386f8ec5f6d, type: 3}
+  aiPrefab: {fileID: 3103576080318735943, guid: 1e1bba47ca8c55048b7020335d6d7075, type: 3}
+  groundSpeed: 5
+  airSpeed: 4
+  jumpForce: 8
   strength: 4
+  offensive:
+    name: Lovebomb
+    description: Enamor enemies and make them walk slowly towards you for a brief
+      duration, during which they cannot move freely. ({cooldown}s cooldown, effect
+      lasts {DebuffLength}s)
+    icon: {fileID: 2800000, guid: ba3c60570e481c74ab89d9ee015bed4b, type: 3}
+    cooldown: 17
+    values:
+    - field: DebuffLength
+      value: 1
+  defensive:
+    name: Romantic Rush
+    description: "Slingshot to your ally bird\u2019s position. ({cooldown}s cooldown)"
+    icon: {fileID: 2800000, guid: 2018f15563f048e4890de7949cc63aef, type: 3}
+    cooldown: 6
+    values: []

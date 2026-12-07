@@ -3223,10 +3223,20 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   maxGroundSpeed: 9
   maxAirSpeed: 5
-  jumpForce: 1
+  jumpForce: 3
   rotationSpeed: 10
   rotationOffsetEuler: {x: 0, y: 0, z: 0}
   animator: {fileID: 0}
+  groundAccelTime: 0.12
+  groundStopTime: 0.1
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -8163,7 +8173,6 @@ MonoBehaviour:
   _cooldownTime: 30
   baseDuration: 30
   durationExtensionOnTeamScore: 15
-  cooldownAfterDuration: 30
   maxSpikePower: 10
 --- !u!114 &6342932514916202440
 MonoBehaviour:

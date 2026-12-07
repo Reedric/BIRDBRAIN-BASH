@@ -7493,7 +7493,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 88f319f3ed34f57429307b53d0f467d6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  AbilitySlot: 0
+  AbilitySlot: 1
   _cooldownTime: 0
   holdLength: 2
   ballInteract: {fileID: 8140622713308913368}

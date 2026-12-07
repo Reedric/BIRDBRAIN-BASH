@@ -12,18 +12,34 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9d5e324aebf6c04b82581d8efbd45af, type: 3}
   m_Name: Macaw
   m_EditorClassIdentifier: 
+  birdType: 14
   birdName: Macaw
   icon: {fileID: 2800000, guid: 9e45c017c69cd68478f6a64cdc841d60, type: 3}
   description: This bird loves to pull pranks on unsuspecting strangers and loves
     talking your ear off. With an extremely loud and wide vocal range, this bird
     never shuts up.
-  offensiveAbility: Flip Flap - Squawk to make enemy controls flipped for a short
-    period of time (flipped for 10s) (20s cooldown after control flip back)
-  offensiveIcon: {fileID: 2800000, guid: 420efab2a6db09c419ed508f498837dc, type: 3}
-  defensiveAbility: Repeat After You - Will randomly mimic a defensive ability from
-    one of the birds on the court. (ability will disappear after 15s if not used)
-    (20s cooldown after disappear/use)
-  defensiveIcon: {fileID: 2800000, guid: 4fb0efd8f34179b49bb5c2b7c204b4b8, type: 3}
+  playerPrefab: {fileID: 2201109713749093453, guid: 80457141697854e4c88d16d496b21649, type: 3}
+  aiPrefab: {fileID: 2263969352505398565, guid: 9c424f1688f8915468eb08cbc5e6b6ef, type: 3}
   groundSpeed: 5
+  airSpeed: 7
   jumpForce: 7
   strength: 4
+  offensive:
+    name: Flip Flap
+    description: Squawk to make enemy controls flipped for a short period of time
+      (flipped for {flipDuration}s) ({cooldown}s cooldown after control flip back)
+    icon: {fileID: 2800000, guid: 420efab2a6db09c419ed508f498837dc, type: 3}
+    cooldown: 20
+    values:
+    - field: flipDuration
+      value: 10
+  defensive:
+    name: Repeat After You
+    description: Will randomly mimic a defensive ability from one of the birds on
+      the court. (ability will disappear after {mimicDuration}s if not used) ({cooldown}s
+      cooldown after disappear/use)
+    icon: {fileID: 2800000, guid: 4fb0efd8f34179b49bb5c2b7c204b4b8, type: 3}
+    cooldown: 20
+    values:
+    - field: mimicDuration
+      value: 15

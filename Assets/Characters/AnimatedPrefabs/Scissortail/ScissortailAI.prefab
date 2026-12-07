@@ -6451,8 +6451,8 @@ MonoBehaviour:
   interactionRadius: 2.5
   animator: {fileID: 159210030718639652}
   maxGroundSpeed: 6
-  maxAirSpeed: 4
-  jumpForce: 4
+  maxAirSpeed: 6
+  jumpForce: 8
   rotationSpeed: 10
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}

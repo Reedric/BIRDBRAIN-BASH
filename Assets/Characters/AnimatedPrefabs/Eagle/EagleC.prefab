@@ -370,12 +370,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  maxGroundSpeed: 8
+  maxGroundSpeed: 6
   maxAirSpeed: 6
   jumpForce: 5
   rotationSpeed: 10
   rotationOffsetEuler: {x: 0, y: 180, z: 0}
   animator: {fileID: 0}
+  groundAccelTime: 0.12
+  groundStopTime: 0.1
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -421,7 +431,7 @@ MonoBehaviour:
   onLeft: 0
   interactionRadius: 3
   animator: {fileID: 0}
-  spikeStat: 8
+  spikeStat: 6
   birdType: 13
   playerID: 0
 --- !u!114 &9194550795603059659
@@ -516,7 +526,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 0
-  _cooldownTime: 20
+  _cooldownTime: 28
   stunDuration: 2
   animator: {fileID: 0}
 --- !u!114 &7988532504824311839
@@ -5400,7 +5410,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 1
-  _cooldownTime: 20
+  _cooldownTime: 25
   starPrefab: {fileID: 1530298126849653519, guid: 28f214f2e26ad854f8fb5b54013415c0, type: 3}
   starCount: 3
   starLifetime: 7

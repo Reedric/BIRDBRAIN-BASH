@@ -497,12 +497,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  maxGroundSpeed: 4
-  maxAirSpeed: 4
-  jumpForce: 5
+  maxGroundSpeed: 5
+  maxAirSpeed: 5
+  jumpForce: 7
   rotationSpeed: 10
   rotationOffsetEuler: {x: 0, y: 0, z: 0}
   animator: {fileID: 0}
+  groundAccelTime: 0.12
+  groundStopTime: 0.1
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -525,7 +535,7 @@ MonoBehaviour:
   onLeft: 0
   interactionRadius: 2.5
   animator: {fileID: 0}
-  spikeStat: 3
+  spikeStat: 4
   birdType: 12
   playerID: 0
 --- !u!114 &4844805941100522293
@@ -571,7 +581,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 0
-  _cooldownTime: 15
+  _cooldownTime: 12
   eggSplashPrefab: {fileID: 5807350752594719048, guid: ab387014074b92846b61df1099739bcc, type: 3}
   mainCanvas: {fileID: 0}
   displayTime: 4

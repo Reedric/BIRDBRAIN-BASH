@@ -11,7 +11,7 @@ public class AviaryManager : MonoBehaviour
 {
     [SerializeField] private Camera mainCamera; // Camera in scene
     [SerializeField] private float totalTransitionTime; // How long a transition will take in total
-    [SerializeField] private BirdDatabase birds; // Where all the bird information is stored
+    [SerializeField] private BirdDatabase birds; // Where all the bird information is stored (BirdDatabase.Instance if left empty)
 
     [Header("Bird Models")] // IMPORTANT: Use contact point as some transforms are in the ground (hopefully eye level with bird)
     [SerializeField] private GameObject penguin; // Penguin model
@@ -883,145 +883,123 @@ public class AviaryManager : MonoBehaviour
     // Get the bird's stats from the given index and set them in the bird info menu
     private void GetBirdInformation()
     {
-        BirdData birdData;
-
         switch (chosenBirdIndex)
         {
             case 0: // Penguin
-                birdData = birds.GetBirdData("Penguin");
                 birdType = BirdType.PENGUIN;
                 birdPos = penguin.transform.position;
                 birdDir = Vector3.back;
                 cameraDir = Vector3.forward;
                 break;
             case 1: // Owl
-                birdData = birds.GetBirdData("Owl");
                 birdType = BirdType.OWL;
                 birdPos = owl.transform.position;
                 birdDir = Vector3.back;
                 cameraDir = Vector3.forward;
                 break;
             case 2: // Pelican
-                birdData = birds.GetBirdData("Pelican");
                 birdType = BirdType.PELICAN;
                 birdPos = pelican.transform.position;
                 birdDir = Vector3.back;
                 cameraDir = Vector3.forward;
                 break;
             case 3: // Toucan
-                birdData = birds.GetBirdData("Toucan");
                 birdType = BirdType.TOUCAN;
                 birdPos = toucan.transform.position;
                 birdDir = Vector3.back;
                 cameraDir = Vector3.forward;
                 break;
             case 4: // Lovebird
-                birdData = birds.GetBirdData("Lovebird");
                 birdType = BirdType.LOVEBIRD;
                 birdPos = lovebird.transform.position;
                 birdDir = Vector3.left;
                 cameraDir = Vector3.right;
                 break;
             case 5: // Seagull
-                birdData = birds.GetBirdData("Seagull");
                 birdType = BirdType.SEAGULL;
                 birdPos = seagull.transform.position;
                 birdDir = Vector3.left;
                 cameraDir = Vector3.right;
                 break;
             case 6: // Kiwi
-                birdData = birds.GetBirdData("Kiwi");
                 birdType = BirdType.KIWI;
                 birdPos = kiwi.transform.position;
                 birdDir = Vector3.left;
                 cameraDir = Vector3.right;
                 break;
             case 7: // Dodo
-                birdData = birds.GetBirdData("Dodo");
                 birdType = BirdType.DODO;
                 birdPos = dodo.transform.position;
                 birdDir = Vector3.left;
                 cameraDir = Vector3.right;
                 break;
             case 8: // Pukeko
-                birdData = birds.GetBirdData("Pukeko");
                 birdType = BirdType.PUKEKO;
                 birdPos = pukeko.transform.position;
                 birdDir = Vector3.left;
                 cameraDir = Vector3.right;
                 break;
             case 9: // Crow
-                birdData = birds.GetBirdData("Crow");
                 birdType = BirdType.CROW;
                 birdPos = crow.transform.position;
                 birdDir = Vector3.left;
                 cameraDir = Vector3.right;
                 break;
             case 10: // Scissortail
-                birdData = birds.GetBirdData("Scissortail");
                 birdType = BirdType.SCISSORTAIL;
                 birdPos = scissortail.transform.position;
                 birdDir = Vector3.forward;
                 cameraDir = Vector3.back;
                 break;
             case 11: // Chicken
-                birdData = birds.GetBirdData("Chicken");
                 birdType = BirdType.CHICKEN;
                 birdPos = chicken.transform.position;
                 birdDir = Vector3.forward;
                 cameraDir = Vector3.back;
                 break;
             case 12: // Ostrich
-                birdData = birds.GetBirdData("Ostrich");
                 birdType = BirdType.OSTRICH;
                 birdPos = ostrich.transform.position;
                 birdDir = Vector3.forward;
                 cameraDir = Vector3.back;
                 break;
             case 13: // Eagle
-                birdData = birds.GetBirdData("Eagle");
                 birdType = BirdType.EAGLE;
                 birdPos = eagle.transform.position;
                 birdDir = Vector3.forward;
                 cameraDir = Vector3.back;
                 break;
             case 14: // Macaw
-                birdData = birds.GetBirdData("Macaw");
                 birdType = BirdType.MACAW;
                 birdPos = macaw.transform.position;
                 birdDir = Vector3.forward;
                 cameraDir = Vector3.back;
                 break;
             case 15: // Phoenix
-                birdData = birds.GetBirdData("Phoenix");
                 birdType = BirdType.PHOENIX;
                 birdPos = phoenix.transform.position;
                 birdDir = Vector3.forward;
                 cameraDir = Vector3.back;
                 break;
             case 16: // 31rd
-                birdData = birds.GetBirdData("31rd");
                 birdType = BirdType.ROBOPIGEON;
                 birdPos = robopigeon.transform.position;
                 birdDir = Vector3.forward;
                 cameraDir = Vector3.back;
                 break;
             case 17: // Hummingbird
-                birdData = birds.GetBirdData("Hummingbird");
                 birdType = BirdType.HUMMINGBIRD;
                 birdPos = hummingbird.transform.position;
                 birdDir = Vector3.forward;
                 cameraDir = Vector3.back;
                 break;
             case 18: // Shima Enaga
-                birdData = birds.GetBirdData("Shima Enaga");
                 birdType = BirdType.SHIMAENAGA;
                 birdPos = shimaEnaga.transform.position;
                 birdDir = Vector3.right;
                 cameraDir = Vector3.left;
                 break;
             default: // Something weird happened, just display penguin ig
-                birdData = birds.GetBirdData("Penguin");
                 birdType = BirdType.PENGUIN;
                 birdPos = penguin.transform.position;
                 birdDir = Vector3.back;
@@ -1030,17 +1008,29 @@ public class AviaryManager : MonoBehaviour
                 break;
         }
 
+        BirdDatabase database = birds != null ? birds : BirdDatabase.Instance;
+        BirdData birdData = database != null ? database.GetBirdData(birdType) : null;
+        if (birdData == null)
+        {
+            Debug.LogWarning($"No BirdData for {birdType} in the BirdDatabase.");
+            return;
+        }
+
         birdName.text = birdData.birdName;
         description.text = birdData.description;
         icon.texture = birdData.icon;
-        offDescription.text = birdData.offensiveAbility;
-        offIcon.texture = birdData.offensiveIcon;
-        defDescription.text = birdData.defensiveAbility;
-        defIcon.texture = birdData.defensiveIcon;
+        offDescription.text = birdData.offensive.FullText;
+        offIcon.texture = birdData.offensive.icon;
+        defDescription.text = birdData.defensive.FullText;
+        defIcon.texture = birdData.defensive.icon;
 
-        for (int i = 0; i < 10; i++)
+        int speedBars = BirdData.ToBars(birdData.groundSpeed);
+        int jumpBars = BirdData.ToBars(birdData.jumpForce);
+        int strengthBars = BirdData.ToBars(birdData.strength);
+
+        for (int i = 0; i < BirdData.MaxStatBars; i++)
         {
-            if (i < birdData.groundSpeed)
+            if (i < speedBars)
             {
                 speedIndicators.transform.Find("Speed" + (i + 1)).GetComponent<RawImage>().texture = spIndicator;
             }
@@ -1049,7 +1039,7 @@ public class AviaryManager : MonoBehaviour
                 speedIndicators.transform.Find("Speed" + (i + 1)).GetComponent<RawImage>().texture = eIndicator;
             }
 
-            if (i < birdData.jumpForce)
+            if (i < jumpBars)
             {
                 jumpIndicators.transform.Find("Jump" + (i + 1)).GetComponent<RawImage>().texture = jIndicator;
             }
@@ -1058,7 +1048,7 @@ public class AviaryManager : MonoBehaviour
                 jumpIndicators.transform.Find("Jump" + (i + 1)).GetComponent<RawImage>().texture = eIndicator;
             }
 
-            if (i < birdData.strength)
+            if (i < strengthBars)
             {
                 strengthIndicators.transform.Find("Strength" + (i + 1)).GetComponent<RawImage>().texture = strIndicator;
             }

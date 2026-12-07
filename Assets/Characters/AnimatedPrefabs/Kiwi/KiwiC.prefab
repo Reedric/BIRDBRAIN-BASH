@@ -279,7 +279,7 @@ MonoBehaviour:
   onLeft: 0
   interactionRadius: 2.5
   animator: {fileID: 0}
-  spikeStat: 4
+  spikeStat: 3
   birdType: 8
   playerID: 0
 --- !u!54 &6457483188151785014
@@ -382,10 +382,20 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   maxGroundSpeed: 6
   maxAirSpeed: 5
-  jumpForce: 7
+  jumpForce: 8
   rotationSpeed: 10
   rotationOffsetEuler: {x: 0, y: 180, z: 0}
   animator: {fileID: 0}
+  groundAccelTime: 0.12
+  groundStopTime: 0.1
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -499,7 +509,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 0
-  _cooldownTime: 15
+  _cooldownTime: 22
   leftEyePosition: {fileID: 5908822528697997132}
   rightEyePosition: {fileID: 8218655753500995921}
   lazerWidth: 0.2

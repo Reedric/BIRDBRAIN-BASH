@@ -12,20 +12,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9d5e324aebf6c04b82581d8efbd45af, type: 3}
   m_Name: Kiwi
   m_EditorClassIdentifier: 
+  birdType: 8
   birdName: Kiwi
   icon: {fileID: 2800000, guid: a0bb4a1bcda85ef47af3c32a0cc104a3, type: 3}
   description: "During the day, Kiwi sells fruit to anyone who comes by its fruit
     stand. At night, Ninja Kiwi blends the meanest smoothies around the block. Rumor
     has it no one has seen Kiwi and Ninja Kiwi in the same room\u2026"
-  offensiveAbility: Kiwi fires a laser beam from its eyes to hit the ball, which
-    automatically counts as the next action required for the ball in the rally. (15s
-    cooldown)
-  offensiveIcon: {fileID: 2800000, guid: 3ef13db8c4563484bba6c89bc82c1366, type: 3}
-  defensiveAbility: Stealth Burrowing - Kiwi burrows underground, becoming faster
-    while also ignoring field effects. When the ability ends (button press or time
-    running out), Kiwi jumps out of the ground (12s cooldown after coming out of
-    the ground)
-  defensiveIcon: {fileID: 2800000, guid: 73df00bf92bb9a744a057dd8d19b8a06, type: 3}
+  playerPrefab: {fileID: 1603540235197225210, guid: 00830a478ccc26343ba521298406fffd, type: 3}
+  aiPrefab: {fileID: 697784474066597581, guid: 9c84eb42408ee2147a8d8c38f78243c2, type: 3}
   groundSpeed: 6
-  jumpForce: 7
-  strength: 4
+  airSpeed: 5
+  jumpForce: 8
+  strength: 3
+  offensive:
+    name: ""
+    description: "Kiwi fires a laser beam from its eyes to hit the ball, which automatically counts as the next action required for the ball in the rally. ({cooldown}s cooldown)"
+    icon: {fileID: 2800000, guid: 3ef13db8c4563484bba6c89bc82c1366, type: 3}
+    cooldown: 22
+    values: []
+  defensive:
+    name: "Stealth Burrowing"
+    description: "Kiwi burrows underground for up to {burrowDuration}s, becoming faster while also ignoring field effects. When the ability ends (button press or time running out), Kiwi jumps out of the ground ({cooldown}s cooldown after coming out of the ground)"
+    icon: {fileID: 2800000, guid: 73df00bf92bb9a744a057dd8d19b8a06, type: 3}
+    cooldown: 12
+    values:
+    - field: burrowDuration
+      value: 2

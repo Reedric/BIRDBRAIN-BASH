@@ -5236,9 +5236,9 @@ MonoBehaviour:
   playerID: -1
   interactionRadius: 2
   animator: {fileID: 0}
-  maxGroundSpeed: 10
-  maxAirSpeed: 10
-  jumpForce: 10
+  maxGroundSpeed: 6
+  maxAirSpeed: 6
+  jumpForce: 5
   rotationSpeed: 10
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}

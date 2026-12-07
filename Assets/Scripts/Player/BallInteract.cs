@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -16,7 +17,7 @@ public class BallInteract : NetworkBehaviour
     public Animator animator; // animator for player
 
     [Header("Spike Stat")]
-    public float spikeStat; //Spiking power for the bird
+    public float spikeStat; //Spiking power for the bird. In a match this is the BirdData's strength, so change it there (BIRDBRAIN > Sync Bird Data To Prefabs copies it here)
     
     [Header("Bird Selection")]
     [SerializeField] private BirdType birdType = BirdType.SEAGULL; // Type of the bird for audio noises; default to penguin
@@ -28,6 +29,10 @@ public class BallInteract : NetworkBehaviour
     // EJ: need read-only access to the current bird type for other scripts
     public BirdType GetBirdType() => birdType;
     private Transform contactPoint; // Reference for interaction radius
+
+    // More places the ball can be reached from besides the contact point, like the dodos in Dodo's tower.
+    // A hit from any of them still counts as this player's.
+    public readonly List<Transform> extraContactPoints = new();
     private Rigidbody ballRb; // Rigid body for the ball
     private Vector3 bumpToLocation; // Where the ball will go after bumping
     private Vector3 setToLocation; // Where the ball will go after setting
@@ -101,11 +106,33 @@ public class BallInteract : NetworkBehaviour
             return false;
         }
         
-        float distance = Vector3.Distance(contactPoint.position, BallManager.Instance.gameObject.transform.position);
+        Vector3 ballPosition = BallManager.Instance.gameObject.transform.position;
+        float distance = Vector3.Distance(GetClosestContactPoint(ballPosition).position, ballPosition);
         return distance <= interactionRadius;
     }
 
-    private bool IsPlayerNearNet() 
+    // The contact point, or whichever extra contact point is closer to the given position
+    private Transform GetClosestContactPoint(Vector3 position)
+    {
+        Transform closest = contactPoint;
+        float closestDistance = (contactPoint.position - position).sqrMagnitude;
+
+        foreach (Transform point in extraContactPoints)
+        {
+            if (point == null) continue;
+
+            float distance = (point.position - position).sqrMagnitude;
+            if (distance < closestDistance)
+            {
+                closest = point;
+                closestDistance = distance;
+            }
+        }
+
+        return closest;
+    }
+
+    private bool IsPlayerNearNet()
     {
         return Mathf.Abs(transform.position.x) < 1.5f;
     }
@@ -346,8 +373,9 @@ public class BallInteract : NetworkBehaviour
     public void BumpBall()
     {
         // Check if the player is too far off the ground to bump it -> adjusted to be more lenient
+        // Extra contact points (like Dodo's tower) reach down to the ground, so they're never too high to bump
         float groundDist = transform.position.y - baseHeight;
-        if (groundDist > 5.0f) return;
+        if (groundDist > 5.0f && extraContactPoints.Count == 0) return;
 
         // Set bump to location to front middle of whatever side of the court is bumping
         bumpToLocation = new Vector3(2f, 0f, 0f);
@@ -600,7 +628,8 @@ public class BallInteract : NetworkBehaviour
     private bool GetBlockToLocation()
     {
         // If the ball is close to the player when they try to block, do a successful block
-        float blockDist = Vector3.Distance(contactPoint.transform.position + transform.forward, BallManager.Instance.gameObject.transform.position);
+        Vector3 ballPosition = BallManager.Instance.gameObject.transform.position;
+        float blockDist = Vector3.Distance(GetClosestContactPoint(ballPosition).position + transform.forward, ballPosition);
         if (blockDist < interactionRadius / 2)
         {
             // sends ball back to attacker's side near the net

@@ -19770,7 +19770,6 @@ MonoBehaviour:
   creditsText: {fileID: 298716576}
   creditsDuration: 30
   creditsSectionSpacing: 200
-  gameSceneName: Game
   aviarySceneName: Aviary
 --- !u!114 &1933689303
 MonoBehaviour:

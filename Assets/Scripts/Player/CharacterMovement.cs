@@ -5,6 +5,8 @@ using Unity.Netcode;
 
 public class CharacterMovement : NetworkBehaviour
 {
+    // In a match these are replaced by the bird's BirdData (Characters/CharacterData), so change them there.
+    // BIRDBRAIN > Sync Bird Data To Prefabs copies them here too
     [Header("Character Attributes")]
     public float maxGroundSpeed = 1.0f; // Max speed that the character can move on the ground
     public float maxAirSpeed = 1.0f; // Max speed that the character can move in the air
@@ -96,6 +98,15 @@ public class CharacterMovement : NetworkBehaviour
 
     // Stat changes from abilities (see BirdStats). The stats are always worked out from the ones the bird spawned with.
     private readonly StatModifierStack statModifiers = new StatModifierStack();
+
+    // The bird's own stats, from its BirdData when it spawns (see BirdData.ApplyTo)
+    public void SetBaseStats(float groundSpeed, float airSpeed, float jump)
+    {
+        baseMaxGroundSpeed = groundSpeed;
+        baseMaxAirSpeed = airSpeed;
+        baseJumpForce = jump;
+        ApplyStatModifiers();
+    }
 
     public void SetStatModifier(object key, StatModifier modifier)
     {

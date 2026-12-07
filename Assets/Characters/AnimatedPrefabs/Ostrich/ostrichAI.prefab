@@ -8055,7 +8055,7 @@ MonoBehaviour:
   animator: {fileID: 0}
   maxGroundSpeed: 9
   maxAirSpeed: 5
-  jumpForce: 1
+  jumpForce: 3
   rotationSpeed: 10
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}

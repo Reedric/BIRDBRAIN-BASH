@@ -7723,12 +7723,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  maxGroundSpeed: 4
-  maxAirSpeed: 4
-  jumpForce: 3
+  maxGroundSpeed: 6
+  maxAirSpeed: 5
+  jumpForce: 6
   rotationSpeed: 10
   rotationOffsetEuler: {x: 0, y: 90, z: 0}
   animator: {fileID: 6228465114871230136}
+  groundAccelTime: 0.12
+  groundStopTime: 0.1
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -7751,7 +7761,7 @@ MonoBehaviour:
   onLeft: 0
   interactionRadius: 2.5
   animator: {fileID: 0}
-  spikeStat: 3
+  spikeStat: 5
   birdType: 0
   playerID: 0
 --- !u!114 &-1818104885394808213
@@ -7792,7 +7802,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 0
-  _cooldownTime: 12
+  _cooldownTime: 10
   ballCollider: {fileID: 0}
   iceCollider: {fileID: 7568666750104084953, guid: ba7e377640dc02e4a81648792971a0d4, type: 3}
   usingSnowBall: 0

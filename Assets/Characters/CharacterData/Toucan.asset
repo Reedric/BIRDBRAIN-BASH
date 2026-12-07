@@ -12,17 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9d5e324aebf6c04b82581d8efbd45af, type: 3}
   m_Name: Toucan
   m_EditorClassIdentifier: 
+  birdType: 9
   birdName: Toucan
   icon: {fileID: 2800000, guid: 0f9fb3abee90b394dbcdfb95ddb00034, type: 3}
   description: Toucan runs a taco truck on the beach, selling tacos and taquitos
     to passersby. His rather large beak gets in the way of making eye contact while
     taking orders, but it sure does help with mashing salsa and guacamole.
-  offensiveAbility: Taco Toco Toca - Spike is immune to blocks and always breaks
-    through (20s cooldown)
-  offensiveIcon: {fileID: 2800000, guid: 4ca45e2fda47fd34398669c993137a9a, type: 3}
-  defensiveAbility: TOU-can DO IT! - Toucan gives a +2 stat boost to all stats for
-    both allies (stat boost lasts for 10s, 30s cooldown)
-  defensiveIcon: {fileID: 2800000, guid: 03fec925c819b824a9fa0c8a8ce4abda, type: 3}
-  groundSpeed: 3
-  jumpForce: 4
+  playerPrefab: {fileID: 8653898586001143564, guid: b50b9fdf31a0a5942a05b28ebf631e01, type: 3}
+  aiPrefab: {fileID: 5472020130499164788, guid: 79b5fb4162a76d34a9e2b5cfffe110c3, type: 3}
+  groundSpeed: 4
+  airSpeed: 4
+  jumpForce: 5
   strength: 8
+  offensive:
+    name: "Taco Toco Toca"
+    description: "Spike is immune to blocks and always breaks through ({cooldown}s cooldown)"
+    icon: {fileID: 2800000, guid: 4ca45e2fda47fd34398669c993137a9a, type: 3}
+    cooldown: 15
+    values: []
+  defensive:
+    name: "TOU-can DO IT!"
+    description: "Toucan gives a +{buffAmount} stat boost to all stats for both allies (stat boost lasts for {buffLength}s, {cooldown}s cooldown)"
+    icon: {fileID: 2800000, guid: 03fec925c819b824a9fa0c8a8ce4abda, type: 3}
+    cooldown: 30
+    values:
+    - field: buffAmount
+      value: 2
+    - field: buffLength
+      value: 10

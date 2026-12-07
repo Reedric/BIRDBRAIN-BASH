@@ -12,6 +12,7 @@ public class DodoCompanion : MonoBehaviour
 	private Animator animator;
 	private bool movesTowardPositiveZ = true;
 	private bool enemyIsOnLeft;
+	private bool isTowerPiece;
 
 	public void Initialize(bool enemyCourtIsLeft, float patrolMinimumZ, float patrolMaximumZ)
 	{
@@ -22,6 +23,31 @@ public class DodoCompanion : MonoBehaviour
 		IgnoreBallCollisions();
 	}
 
+	// For Dodo's defensive: the companion is one level of the dodo tower instead of patrolling the enemy court.
+	// DodoDefensive moves it, so it has no physics of its own, and nothing (the ball, the dodo on top) bumps into it.
+	public void InitializeAsTowerPiece()
+	{
+		isTowerPiece = true;
+		DisablePlayerBehaviours();
+
+		if (rigidbodyComponent != null)
+		{
+			rigidbodyComponent.linearVelocity = Vector3.zero;
+			rigidbodyComponent.isKinematic = true;
+		}
+
+		foreach (Collider dodoCollider in GetComponentsInChildren<Collider>(true))
+			dodoCollider.enabled = false;
+
+		SetWalking(false);
+	}
+
+	public void SetWalking(bool walking)
+	{
+		if (animator != null)
+			animator.SetBool("isWalking", walking);
+	}
+
 	private void Awake()
 	{
 		rigidbodyComponent = GetComponent<Rigidbody>();
@@ -30,7 +56,7 @@ public class DodoCompanion : MonoBehaviour
 
 	private void FixedUpdate()
 	{
-		if (rigidbodyComponent == null)
+		if (rigidbodyComponent == null || isTowerPiece)
 			return;
 
 		if (transform.position.z >= maximumZ)

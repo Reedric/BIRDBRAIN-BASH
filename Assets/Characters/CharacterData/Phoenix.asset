@@ -12,18 +12,32 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9d5e324aebf6c04b82581d8efbd45af, type: 3}
   m_Name: Phoenix
   m_EditorClassIdentifier: 
+  birdType: 15
   birdName: Phoenix
   icon: {fileID: 2800000, guid: 0bbd022a36a86f94a979510a91f5fb40, type: 3}
   description: "They get a steady offering of wood to keep themselves lit. They also
     like to quote, \u201CLike the Phoenix, I have risen from the ashes! And into
     my fire, you shall fall!\u201D - TMNT Shredder 2003, for some reason."
-  offensiveAbility: Burn ball - turn enemies into rotisserie chickens, unable to
-    use abilities if hit (8s cooldown for rotisserie chickens) (20s cooldown for
-    ability)
-  offensiveIcon: {fileID: 2800000, guid: 8373ac9aec4d220459ec4fdf3286c39d, type: 3}
-  defensiveAbility: Revive - One missed ball during a rally can be revived (from
-    the ashes) to be back in play (20s cooldown)
-  defensiveIcon: {fileID: 2800000, guid: 271a88fe78ba3fb4f8ba150c508528be, type: 3}
-  groundSpeed: 8
-  jumpForce: 3
+  playerPrefab: {fileID: 1499654312929438010, guid: 1f18845695f94ce4fabc14a5baf0eea3, type: 3}
+  aiPrefab: {fileID: 4114503855720401319, guid: 5487c43e4c2501a409882454316fc3a3, type: 3}
+  groundSpeed: 7
+  airSpeed: 5
+  jumpForce: 5
   strength: 3
+  offensive:
+    name: Burn ball
+    description: Turn enemies into rotisserie chickens, unable to use abilities if
+      hit ({rotisserieDuration}s as rotisserie chickens) ({cooldown}s cooldown for
+      ability)
+    icon: {fileID: 2800000, guid: 8373ac9aec4d220459ec4fdf3286c39d, type: 3}
+    cooldown: 28
+    values:
+    - field: rotisserieDuration
+      value: 8
+  defensive:
+    name: Revive
+    description: One missed ball during a rally can be revived (from the ashes) to
+      be back in play ({cooldown}s cooldown)
+    icon: {fileID: 2800000, guid: 271a88fe78ba3fb4f8ba150c508528be, type: 3}
+    cooldown: 40
+    values: []
