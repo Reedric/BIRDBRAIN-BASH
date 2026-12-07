@@ -62,6 +62,9 @@ public class BallManager : NetworkBehaviour
             return;
         }
         instance = this;
+
+        // The drop line and floor ring that help players judge where the ball is (see BallVisibilitySettings)
+        if (!TryGetComponent(out BallVisibilityAids _)) gameObject.AddComponent<BallVisibilityAids>();
     }
 
 
