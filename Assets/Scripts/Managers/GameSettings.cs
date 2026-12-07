@@ -8,13 +8,14 @@ public class GameSettings : MonoBehaviour
 
     // Match settings
 
-    public int PointsPerSet = 25;
+    public int PointsPerSet = 15;
 
     // Number of sets in the match.
     // Match Settings defaults this to 3.
     public int BestOfSets = 3;
 
-    public int FinalSetPoints = 15;
+    // The deciding set, when the match has more than one
+    public int FinalSetPoints = 10;
 
     // Bot difficulty
 

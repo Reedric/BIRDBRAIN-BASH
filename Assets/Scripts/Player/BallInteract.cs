@@ -266,6 +266,17 @@ public class BallInteract : NetworkBehaviour
                             SpikeBall();
                         }
                     }
+                    // Bumping the third touch sends it over instead, as a slow, high ball that's easy to return
+                    else if (defPressed)
+                    {
+                        // Consume input from server rpc
+                        if (!GameManager.Instance.isLocal) defActionPressed = false;
+
+                        if (IsPlayerNearBall())
+                        {
+                            BumpBallOver();
+                        }
+                    }
                     break;
 
                 // Ball is ready to be served
@@ -406,6 +417,39 @@ public class BallInteract : NetworkBehaviour
         GameManager.Instance.lastHit = gameObject;
         GameManager.Instance.leftAttack = onLeft;
         // trigger animation
+        if (animator != null)
+        {
+            animator.SetTriggerSynced("Bump");
+        }
+    }
+
+    // Bump the third touch over the net. It goes high and slow to the middle of the other court, so it's much easier
+    // to play than a spike. It counts like a serve: the other team receives it (no blocking it) and the bumper's team
+    // can't touch it again on its way over.
+    public void BumpBallOver()
+    {
+        // The middle of the other team's court, steered up or down the court with the stick like a set
+        Vector3 overToLocation = new Vector3(onLeft ? 4.5f : -4.5f, 0f, 0f);
+
+        Vector2 dir = GameManager.Instance.isLocal ? playerInput.actions["Direction"].ReadValue<Vector2>() : interactionDirection;
+        if (dir.y < -0.64f) overToLocation.z -= 2.5f;
+        else if (dir.y > 0.64f) overToLocation.z += 2.5f;
+        blockTouch = false;
+
+        // A tall, floaty arc, well over the net
+        float height = MathF.Max(7.0f, ballRb.transform.position.y + 3.0f);
+        SetBallInitVelocity(ballRb, overToLocation, height);
+        BallManager.Instance.goingTo = overToLocation;
+        BallManager.Instance.offCourse = false;
+        if (BallManager.Instance.unblockableOwner != null) BallManager.Instance.unblockableOwner = null;
+
+        AudioManager.PlayBirdSound(birdType, SoundType.BUMP, 1.0f);
+        AudioManager.PlayBallPlayerInteractionSound();
+        HitEffects.Instance.PlayEffect(HitEffects.HitType.BumpSetServe, playerID);
+
+        GameManager.Instance.gameState = GameManager.GameState.Served;
+        GameManager.Instance.lastHit = gameObject;
+        GameManager.Instance.leftAttack = onLeft;
         if (animator != null)
         {
             animator.SetTriggerSynced("Bump");

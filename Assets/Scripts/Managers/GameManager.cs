@@ -276,7 +276,7 @@ public class GameManager : NetworkBehaviour
         return instance.countdownScript.IsCountdownComplete;
     }
 
-    // Rotate server when the team who did not serve whens a point
+    // Hands the serve to the next bird, always on the other team. ScoreManager does this every couple of points
     public static void RotateServer()
     {
         // Order for serve rotation:

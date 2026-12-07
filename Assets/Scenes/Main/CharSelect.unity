@@ -1967,9 +1967,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0294726ef848e524b985e13355dbb87f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  PointsPerSet: 25
+  PointsPerSet: 15
   BestOfSets: 3
-  FinalSetPoints: 15
+  FinalSetPoints: 10
   CurrentBotDifficulty: 2
   CurrentTeamArrangement: 0
   BeachEnabled: 1

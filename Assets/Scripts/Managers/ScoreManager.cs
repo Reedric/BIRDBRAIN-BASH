@@ -108,7 +108,10 @@ public class ScoreManager : NetworkBehaviour
     private Coroutine side1ScoreBounceCoroutine;
     private Coroutine side2ScoreBounceCoroutine;
 
-    private bool leftLastScored;
+    // The serve goes to the other team every few points, whoever wins them, like ping pong. Swapping only when the
+    // other team won the point (like real volleyball) let a new player get stuck serving and losing over and over.
+    private const int pointsPerServeTurn = 2;
+    private int pointsThisServeTurn;
     private bool inPlay;
     private bool outCheckPending; // guard against multiple outCheck coroutines
     private bool pointIntercepted;
@@ -192,7 +195,7 @@ public class ScoreManager : NetworkBehaviour
         // Set the scores to 0, right to serve, and the ball is in play
         side1Score = 0;
         side2Score = 0;
-        leftLastScored = false;
+        pointsThisServeTurn = 0;
         inPlay = true;
 
         // Initializes events for when the left or right side scores
@@ -444,7 +447,7 @@ public class ScoreManager : NetworkBehaviour
 
         // Read settings (use defaults if GameSettings not present)
         int pointsPerSet = 15;
-        int finalSetPoints = 15;
+        int finalSetPoints = 10;
         int bestOf = 3;
 
         if (GameSettings.Instance != null)
@@ -454,8 +457,9 @@ public class ScoreManager : NetworkBehaviour
             bestOf = GameSettings.Instance.BestOfSets > 0 ? GameSettings.Instance.BestOfSets : bestOf;
         }
 
+        // The deciding set is shorter, but only when there's more than one set (a single set is a normal-length one)
         int totalSetsPlayed = side1SetsWon + side2SetsWon;
-        bool isFinalSet = totalSetsPlayed == bestOf - 1;
+        bool isFinalSet = bestOf > 1 && totalSetsPlayed == bestOf - 1;
         int targetPoints = isFinalSet ? finalSetPoints : pointsPerSet;
 
         if (side1Score >= targetPoints && side1Score - side2Score >= 2)
@@ -518,22 +522,25 @@ public class ScoreManager : NetworkBehaviour
         pointIntercepted = false;
         lastPhysicalTouch = null;
 
-        // Check for rotation of server
-        if (leftJustScored != leftLastScored)
+        // Hand the serve to the other team every pointsPerServeTurn points. RotateServer always moves it across the net
+        // (right 1, left 1, right 2, left 2), so each team's two birds take turns serving too.
+        pointsThisServeTurn++;
+        if (pointsThisServeTurn >= pointsPerServeTurn)
         {
+            pointsThisServeTurn = 0;
             GameManager.RotateServer();
-            leftLastScored = !leftLastScored;
         }
+        bool leftServing = TryGetSide(GameManager.Instance.server, out bool serverOnLeft) && serverOnLeft;
 
         // Updates UI For Which Side is Serving
-        UpdateServeIndicator(leftJustScored);
-        if (NetworkSession.IsServer) UpdateServeIndicatorRpc(leftJustScored);
+        UpdateServeIndicator(leftServing);
+        if (NetworkSession.IsServer) UpdateServeIndicatorRpc(leftServing);
 
         // Wait 3 seconds
         yield return new WaitForSeconds(3.0f);
 
         // Start the next point
-        GameManager.Instance.leftAttack = leftLastScored;
+        GameManager.Instance.leftAttack = leftServing;
         GameManager.NextPoint();
         inPlay = true;
     }
@@ -560,16 +567,16 @@ public class ScoreManager : NetworkBehaviour
         side2ScoreUI.text = "0";
         side1SetUI.text = "0";
         side2SetUI.text = "0";
-        leftLastScored = false;
+        pointsThisServeTurn = 0;
         inPlay = true;
     }
 
     // Updates the Indicator on scorebug for which team is currently serving
-    void UpdateServeIndicator(bool leftJustScored)
+    void UpdateServeIndicator(bool leftServing)
     {
         if (side1ServeIndicator != null && side2ServeIndicator != null)
         {
-            if (leftJustScored)
+            if (leftServing)
             {
                 side1ServeIndicator.SetActive(true);
                 side2ServeIndicator.SetActive(false);
@@ -682,9 +689,9 @@ public class ScoreManager : NetworkBehaviour
     }
 
     [Rpc(SendTo.NotServer)]
-    private void UpdateServeIndicatorRpc(bool leftJustScored)
+    private void UpdateServeIndicatorRpc(bool leftServing)
     {
-        UpdateServeIndicator(leftJustScored);
+        UpdateServeIndicator(leftServing);
     }
 
     private IEnumerator TransitionToEnd(bool leftSideJustWon)
