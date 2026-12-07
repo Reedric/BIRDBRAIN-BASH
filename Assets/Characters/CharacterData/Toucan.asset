@@ -24,6 +24,7 @@ MonoBehaviour:
   airSpeed: 4
   jumpForce: 5
   strength: 8
+  walkAnimationSpeed: 5
   offensive:
     name: "Taco Toco Toca"
     description: "Spike is immune to blocks and always breaks through ({cooldown}s cooldown)"

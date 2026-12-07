@@ -23,6 +23,7 @@ MonoBehaviour:
   airSpeed: 6
   jumpForce: 9
   strength: 3
+  walkAnimationSpeed: 5
   offensive:
     name: Cottonball Bounce
     description: Shima Enaga prunes its feathers to create {cottonballCount} bouncy

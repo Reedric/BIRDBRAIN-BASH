@@ -24,6 +24,7 @@ MonoBehaviour:
   airSpeed: 5
   jumpForce: 3
   strength: 5
+  walkAnimationSpeed: 5
   offensive:
     name: "Incredible Violence"
     description: "Ostrich is infused with Rage for {baseDuration} seconds. While enraged, every point scored will increase Ostrich’s strength by 1 and every point Ostrich’s team scores extends the duration by {durationExtensionOnTeamScore} seconds. ({cooldown}s cooldown)"

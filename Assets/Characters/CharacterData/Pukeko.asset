@@ -22,6 +22,7 @@ MonoBehaviour:
   airSpeed: 5
   jumpForce: 7
   strength: 4
+  walkAnimationSpeed: 5
   offensive:
     name: "Sonic Squawk"
     description: "Sound wave (4m x2m x 8m, x,z,y) that silences birds for {silenceDuration} seconds and pushes them back roughly 2m ({cooldown}s cooldown)"

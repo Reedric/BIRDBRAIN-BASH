@@ -24,6 +24,7 @@ MonoBehaviour:
   airSpeed: 5
   jumpForce: 5
   strength: 3
+  walkAnimationSpeed: 5
   offensive:
     name: Burn ball
     description: Turn enemies into rotisserie chickens, unable to use abilities if

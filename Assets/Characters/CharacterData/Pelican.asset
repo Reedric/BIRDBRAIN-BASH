@@ -23,6 +23,7 @@ MonoBehaviour:
   airSpeed: 4
   jumpForce: 5
   strength: 7
+  walkAnimationSpeed: 5
   offensive:
     name: "Slip Fish"
     description: "Spit a fish into the opponent's court (wherever the bird is facing) and watch them slip (fish will disappear after {fishLifetime}s) ({cooldown}s cooldown after fish disappears)"

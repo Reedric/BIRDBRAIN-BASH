@@ -92,6 +92,11 @@ public class BirdData : ScriptableObject
     [Min(0f)] [Tooltip("Spike power")]
     public float strength;
 
+    [Header("Animation")]
+    [Min(0.1f)]
+    [Tooltip("The movement speed the walk animation is drawn for. Moving at this speed plays the walk at its normal rate; faster or slower speeds it up or slows it down to match. Raise it if the bird's legs move too fast, lower it if the bird looks like it's skating.")]
+    public float walkAnimationSpeed = 5f;
+
     [Header("Abilities")]
     public AbilityInfo offensive = new();
     public AbilityInfo defensive = new();
@@ -107,10 +112,16 @@ public class BirdData : ScriptableObject
         if (bird == null) return;
 
         if (bird.TryGetComponent(out CharacterMovement movement))
+        {
             movement.SetBaseStats(groundSpeed, airSpeed, jumpForce);
+            movement.walkAnimationSpeed = walkAnimationSpeed;
+        }
 
         if (bird.TryGetComponent(out AIBehavior ai))
+        {
             ai.SetBaseStats(groundSpeed, airSpeed, jumpForce);
+            ai.walkAnimationSpeed = walkAnimationSpeed;
+        }
 
         if (bird.TryGetComponent(out BallInteract ballInteract))
             ballInteract.spikeStat = strength;

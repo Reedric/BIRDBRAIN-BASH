@@ -23,6 +23,7 @@ MonoBehaviour:
   airSpeed: 4
   jumpForce: 5
   strength: 6
+  walkAnimationSpeed: 5
   offensive:
     name: "De-extinction"
     description: "Summon two dodo pals that will walk back and forth on the enemy court, pushing enemies if they are in the way. (Dodos last for {dodoLifetime}s, {cooldown}s cooldown.)"

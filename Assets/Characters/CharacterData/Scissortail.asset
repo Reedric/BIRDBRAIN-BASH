@@ -23,6 +23,7 @@ MonoBehaviour:
   airSpeed: 6
   jumpForce: 8
   strength: 3
+  walkAnimationSpeed: 5
   offensive:
     name: "Scissor Shot!"
     description: "Flycatcher’s next spike will randomly change direction mid-flight ({cooldown}s cooldown, starts after spike changes direction)"

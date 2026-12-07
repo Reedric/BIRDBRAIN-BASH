@@ -23,6 +23,7 @@ MonoBehaviour:
   airSpeed: 6
   jumpForce: 6
   strength: 6
+  walkAnimationSpeed: 5
   offensive:
     name: "Capture Clue"
     description: "Owl sketches a line in the sand using her quill across the middle of the enemy court, preventing enemies from crossing it. ({cooldown}s cooldown after line disappears, lasts up to {lineDuration}s)"

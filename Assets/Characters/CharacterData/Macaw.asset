@@ -24,6 +24,7 @@ MonoBehaviour:
   airSpeed: 7
   jumpForce: 7
   strength: 4
+  walkAnimationSpeed: 5
   offensive:
     name: Flip Flap
     description: Squawk to make enemy controls flipped for a short period of time

@@ -64,12 +64,8 @@ public class SeagullOffensive : BirdAbility
                 opponentIsOnLeft
             );
 
-            // Trigger debuff animation on the opponent
-            CharacterMovement cm = opponent.GetComponent<CharacterMovement>();
-            AIBehavior ai = opponent.GetComponent<AIBehavior>();
-            Animator opponentAnimator = cm?.animator ?? ai?.animator;
-            if (opponentAnimator != null)
-                opponentAnimator.SetTriggerSynced("OffensiveAbility");
+            // (The opponents used to get the OffensiveAbility trigger here as well, which made them play their own
+            // ability animation, like Eagle saluting. The debuff's own effect comes from BuffsDebuffs above.)
         }
 
         // Trigger animation on this player

@@ -31,7 +31,11 @@ public class AIBehavior : MonoBehaviour
     public float maxAirSpeed = 1.0f; // Max speed that the character can move in the air
     public float jumpForce = 1.0f; // Force the character uses to jump 
     public float rotationSpeed = 10.0f; // How fast the AI rotates to movement direction
+    [Tooltip("The movement speed the walk animation is drawn for. Set from the BirdData in a match.")]
+    public float walkAnimationSpeed = 5f;
     private float directionChangeWeight = 15f; // How quickly the character can change direction
+    [Tooltip("Seconds to go from full speed to a stop once the AI reaches where it's going. Matches the players' slight slide.")]
+    [SerializeField] private float groundStopTime = 0.2f;
     private bool grounded = false; // If the character is touching the ground
     private Transform contactPoint; // Reference for interact radius
     private Rigidbody ballRb; // The rigidbody of the ball
@@ -243,7 +247,8 @@ public class AIBehavior : MonoBehaviour
         // Takes a moment of standing still to count as stopped. The AI stops dead whenever it gets near its target, so
         // while chasing a moving ball it flicked between moving and stopped, and each flick started the idle blend
         // (long on some birds, like the crow), leaving it skating along in its idle pose.
-        if (new Vector2(rb.linearVelocity.x, rb.linearVelocity.z).magnitude >= 0.1f)
+        float planarSpeed = new Vector2(rb.linearVelocity.x, rb.linearVelocity.z).magnitude;
+        if (planarSpeed >= 0.1f)
             lastWalkingTime = Time.fixedTime;
         isWalking = Time.fixedTime - lastWalkingTime < 0.1f;
 
@@ -265,6 +270,7 @@ public class AIBehavior : MonoBehaviour
         if (animator != null)
         {
             animator.SetBool("isWalking", isWalking);
+            BirdAnimation.SetWalkSpeed(animator, planarSpeed, walkAnimationSpeed);
         }
     }
 
@@ -631,8 +637,11 @@ public class AIBehavior : MonoBehaviour
         }
         else
         {
-            // Stop horizontal movement when at target
-            rb.linearVelocity = new Vector3(0, rb.linearVelocity.y, 0);
+            // Ease to a stop at the target, with the same slight slide the players have, rather than stopping dead
+            Vector2 planarVelocity = new Vector2(rb.linearVelocity.x, rb.linearVelocity.z);
+            float stopRate = Mathf.Max(maxGroundSpeed, 1f) / Mathf.Max(groundStopTime, 0.01f);
+            planarVelocity = Vector2.MoveTowards(planarVelocity, Vector2.zero, stopRate * Time.fixedDeltaTime);
+            rb.linearVelocity = new Vector3(planarVelocity.x, rb.linearVelocity.y, planarVelocity.y);
         }
     }
 

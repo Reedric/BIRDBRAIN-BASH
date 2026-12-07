@@ -260,8 +260,8 @@ MonoBehaviour:
   rotationSpeed: 10
   rotationOffsetEuler: {x: 0, y: 180, z: 0}
   animator: {fileID: 1367349645171352773}
-  groundAccelTime: 0.12
-  groundStopTime: 0.1
+  groundAccelTime: 0.15
+  groundStopTime: 0.2
   airAccelTime: 0.3
   airStopTime: 0.5
   groundTurnSpeed: 720

@@ -24,6 +24,7 @@ MonoBehaviour:
   airSpeed: 4
   jumpForce: 8
   strength: 4
+  walkAnimationSpeed: 5
   offensive:
     name: Lovebomb
     description: Enamor enemies and make them walk slowly towards you for a brief

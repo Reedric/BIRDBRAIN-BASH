@@ -23,6 +23,7 @@ MonoBehaviour:
   airSpeed: 5
   jumpForce: 7
   strength: 4
+  walkAnimationSpeed: 5
   offensive:
     name: "Scrambled Eggs"
     description: "Splash on screen like squid ink from Mario Kart for {displayTime}s ({cooldown}s cooldown)"

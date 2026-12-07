@@ -23,6 +23,7 @@ MonoBehaviour:
   airSpeed: 9
   jumpForce: 6
   strength: 3
+  walkAnimationSpeed: 5
   offensive:
     name: Sweet Tongue
     description: Shoots its tongue at an opponent, leaving a puddle of sticky nectar

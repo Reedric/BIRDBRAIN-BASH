@@ -12,6 +12,8 @@ public class CharacterMovement : NetworkBehaviour
     public float maxAirSpeed = 1.0f; // Max speed that the character can move in the air
     public float jumpForce = 1.0f; // Force the character uses to jump
     public float rotationSpeed = 10.0f; // How fast the character rotates to face movement direction
+    [Tooltip("The movement speed the walk animation is drawn for. Set from the BirdData in a match.")]
+    public float walkAnimationSpeed = 5f;
 
     [Tooltip("Euler offset applied to facing rotation. Use this if the model's forward axis isn't aligned with world +Z.")]
     public Vector3 rotationOffsetEuler = Vector3.zero; // local rotation adjustment for the prefab
@@ -24,9 +26,9 @@ public class CharacterMovement : NetworkBehaviour
     // (a hummingbird and a dodo both take groundAccelTime to get going, they just end up at different speeds).
     [Header("Movement Feel")]
     [Tooltip("Seconds to go from standing still to full speed on the ground. Lower is snappier, higher is floatier.")]
-    [SerializeField] private float groundAccelTime = 0.12f;
-    [Tooltip("Seconds to go from full speed to a stop on the ground after letting go. Lower means less sliding.")]
-    [SerializeField] private float groundStopTime = 0.1f;
+    [SerializeField] private float groundAccelTime = 0.15f;
+    [Tooltip("Seconds to go from full speed to a stop on the ground after letting go. Lower means less sliding. A little slide keeps stops from feeling like hitting a wall.")]
+    [SerializeField] private float groundStopTime = 0.2f;
     [Tooltip("Seconds to reach full speed in the air.")]
     [SerializeField] private float airAccelTime = 0.3f;
     [Tooltip("Seconds to stop in the air after letting go. Kept long so jumps carry their momentum.")]
@@ -444,6 +446,7 @@ public class CharacterMovement : NetworkBehaviour
         if (animator != null)
         {
             animator.SetBool("isWalking", isWalking);
+            BirdAnimation.SetWalkSpeed(animator, planarSpeed, walkAnimationSpeed);
         }
 
         // Make sure the character cannot cross the net.

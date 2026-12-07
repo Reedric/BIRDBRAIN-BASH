@@ -24,6 +24,7 @@ MonoBehaviour:
   airSpeed: 5
   jumpForce: 8
   strength: 3
+  walkAnimationSpeed: 5
   offensive:
     name: ""
     description: "Kiwi fires a laser beam from its eyes to hit the ball, which automatically counts as the next action required for the ball in the rally. ({cooldown}s cooldown)"

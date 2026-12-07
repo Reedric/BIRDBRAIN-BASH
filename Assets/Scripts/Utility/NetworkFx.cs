@@ -638,9 +638,17 @@ public static class AnimatorNetworkExtensions
     // bools and floats on its own, but only sends a trigger if the trigger is set through it.
     public static void SetTriggerSynced(this Animator animator, string trigger)
     {
-        NetworkAnimator networkAnimator = NetworkSession.IsServer ? animator.GetComponentInParent<NetworkAnimator>() : null;
+        if (animator == null) return;
 
-        if (networkAnimator != null && networkAnimator.IsSpawned) networkAnimator.SetTrigger(trigger);
+        // Not every bird has an animation for every action (a trigger it doesn't have would only log a warning)
+        if (!BirdAnimation.HasParameter(animator, trigger)) return;
+
+        NetworkAnimator networkAnimator = NetworkSession.IsServer ? animator.GetComponentInParent<NetworkAnimator>() : null;
+        if (networkAnimator != null && !networkAnimator.IsSpawned) networkAnimator = null;
+
+        BirdAnimation.PrepareActionTrigger(animator, networkAnimator, trigger);
+
+        if (networkAnimator != null) networkAnimator.SetTrigger(trigger);
         else animator.SetTrigger(trigger);
     }
 }

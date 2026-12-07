@@ -24,6 +24,7 @@ MonoBehaviour:
   airSpeed: 6
   jumpForce: 5
   strength: 6
+  walkAnimationSpeed: 5
   offensive:
     name: "Star Spangled Stun"
     description: "Eagle inspires patriotism in all other birds on the court, rooting them in a heartfelt salute for {stunDuration}s. ({cooldown}s cooldown)"

@@ -23,6 +23,7 @@ MonoBehaviour:
   airSpeed: 5
   jumpForce: 6
   strength: 5
+  walkAnimationSpeed: 5
   offensive:
     name: "Hahaa!"
     description: "Laughs at you after missing the ball, giving enemies a -{debuffAmount} stat debuff for {debuffLength}s at the start of the next round ({cooldown}s cooldown)"

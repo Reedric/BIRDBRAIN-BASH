@@ -23,6 +23,7 @@ MonoBehaviour:
   airSpeed: 6
   jumpForce: 6
   strength: 5
+  walkAnimationSpeed: 5
   offensive:
     name: "\u201CPoops On You\u201D"
     description: Robopigeon summons a government drone strike. A large circular region

@@ -22,6 +22,7 @@ MonoBehaviour:
   airSpeed: 6
   jumpForce: 6
   strength: 5
+  walkAnimationSpeed: 5
   offensive:
     name: "Silence"
     description: "Disable enemy abilities for {timeEnemiesAreImpacted}s ({cooldown}s cooldown)"
