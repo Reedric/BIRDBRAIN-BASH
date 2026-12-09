@@ -180,9 +180,11 @@ public class ScoreManager : NetworkBehaviour
         mainCamera.enabled = true;
         mainCamera.GetComponent<AudioListener>().enabled = true;
 
-        // Make sure main UI stuff is enabled
-        scoreboard.SetActive(true);
+        // Make sure main UI stuff is enabled (no scoreboard in the training court)
+        scoreboard.SetActive(!TrainingCourt.IsActive);
         birdBars.SetActive(true);
+        StartCoroutine(ShowBirdBarsAfterCountdown());
+        MakeScoreboardSeeThroughOverBall();
 
         // Set the score text to 0. Everything after this is gameplay, which online is only for the host
         side1ScoreUI.text = "0";
@@ -213,6 +215,39 @@ public class ScoreManager : NetworkBehaviour
         {
             Debug.Log("Gamesettings loaded.");
         }
+    }
+
+    // Fades the scoreboard when a high ball is behind it. Its parts are checked too, since the set numbers and serve
+    // indicators stick out past its edges.
+    private void MakeScoreboardSeeThroughOverBall()
+    {
+        if (scoreboard.GetComponent<SeeThroughOverBall>() != null) return;
+
+        SeeThroughOverBall seeThrough = scoreboard.AddComponent<SeeThroughOverBall>();
+        seeThrough.AddArea(scoreboard.transform as RectTransform);
+        foreach (Transform part in scoreboard.transform)
+        {
+            seeThrough.AddArea(part as RectTransform);
+        }
+    }
+
+    private const float birdBarsFadeSeconds = 0.4f;
+
+    // Keeps the bird cards hidden during the intro and fades them in on GO. They're only made see-through so their
+    // cooldowns keep running.
+    private IEnumerator ShowBirdBarsAfterCountdown()
+    {
+        if (!birdBars.TryGetComponent(out CanvasGroup birdBarsGroup)) birdBarsGroup = birdBars.AddComponent<CanvasGroup>();
+        birdBarsGroup.alpha = 0f;
+
+        yield return new WaitUntil(() => GameManager.Instance != null && GameManager.IsCountdownComplete());
+
+        for (float elapsed = 0f; elapsed < birdBarsFadeSeconds; elapsed += Time.unscaledDeltaTime)
+        {
+            birdBarsGroup.alpha = elapsed / birdBarsFadeSeconds;
+            yield return null;
+        }
+        birdBarsGroup.alpha = 1f;
     }
 
     // Checking to see if the ball hits the court on either side
@@ -444,6 +479,13 @@ public class ScoreManager : NetworkBehaviour
     {
         // Set game manager state to end of point
         GameManager.Instance.gameState = GameManager.GameState.PointEnd;
+
+        // Nobody wins in the training court's free practice
+        if (TrainingCourt.IsActive)
+        {
+            StartCoroutine(StartNextPoint(leftJustScored));
+            return;
+        }
 
         // Read settings (use defaults if GameSettings not present)
         int pointsPerSet = 15;

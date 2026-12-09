@@ -49,6 +49,44 @@ public class BallInteract : NetworkBehaviour
     private bool blockPressed = false; // Variable set from ServerRPC if the player pressed the block button
     private Vector2 interactionDirection = Vector2.zero; // Variable set from ServerRPC for the direction to set, spike, serve, or block the ball
 
+    // Set by the training court. Null in a match.
+    [HideInInspector] public PracticeBall practiceBall;
+
+    // The match's ball and rally, or the practice ball (which keeps its own rally) in the training court
+    private IRallyBall Ball => practiceBall != null ? practiceBall : BallManager.Instance;
+    private IRally Rally => practiceBall != null ? practiceBall : GameManager.Instance;
+    private Rigidbody BallRb => practiceBall != null ? practiceBall.Rb : ballRb;
+    private bool HasBall => practiceBall != null || BallManager.Instance != null;
+
+    // Raised after every touch. The training court uses it to count reps.
+    public enum TouchType { Bump, BumpOver, Set, Spike, Serve, Block, BlockTouch }
+    public static event Action<BallInteract, TouchType> BallTouched;
+
+    // Practice balls never go through a point start, which is what normally resets these
+    public void ResetForNewBall()
+    {
+        blockTouch = false;
+        earlyBlockTime = -1f;
+    }
+
+    // Same checks as pressing the block button
+    private bool CanBlock()
+    {
+        if (GameManager.Instance == null || !HasBall) return false;
+
+        GameManager.GameState state = Rally.gameState;
+        return (state == GameManager.GameState.Spiked || state == GameManager.GameState.Blocked)
+            && CanHit() && !blockTouch && IsPlayerNearBall() && IsPlayerNearNet();
+    }
+
+    private bool TryBlock()
+    {
+        if (!CanBlock()) return false;
+
+        BlockBall();
+        return true;
+    }
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     IEnumerator Start()
     {
@@ -106,7 +144,7 @@ public class BallInteract : NetworkBehaviour
             return false;
         }
         
-        Vector3 ballPosition = BallManager.Instance.gameObject.transform.position;
+        Vector3 ballPosition = Ball.transform.position;
         float distance = Vector3.Distance(GetClosestContactPoint(ballPosition).position, ballPosition);
         return distance <= interactionRadius;
     }
@@ -150,10 +188,11 @@ public class BallInteract : NetworkBehaviour
         }
 
         // Keep ball completely still before serve
-        if (GameManager.Instance.gameState == GameManager.GameState.PointStart && ballRb != null)
+        Rigidbody rallyBallRb = BallRb;
+        if (Rally.gameState == GameManager.GameState.PointStart && rallyBallRb != null)
         {
-            ballRb.linearVelocity = Vector3.zero;
-            ballRb.useGravity = false;
+            rallyBallRb.linearVelocity = Vector3.zero;
+            rallyBallRb.useGravity = false;
         }
 
         CheckState();
@@ -162,6 +201,30 @@ public class BallInteract : NetworkBehaviour
         defActionPressed = false;
         offActionPressed = false;
         blockPressed = false;
+    }
+
+    // A spike can only be blocked once it's over the net, which makes it easy to press too early (especially when
+    // jumping). An early press is remembered for this long and blocks as soon as it can.
+    private const float earlyBlockSeconds = 0.35f;
+    private float earlyBlockTime = -1f;
+
+    private void HandleEarlyBlock()
+    {
+        bool pressed = GameManager.Instance.isLocal ? playerInput.actions["Block"].WasPressedThisFrame() : blockPressed;
+
+        if (pressed)
+        {
+            // CheckState handles presses that can block already
+            earlyBlockTime = CanBlock() ? -1f : Time.time;
+            return;
+        }
+
+        if (earlyBlockTime < 0f) return;
+
+        if (Time.time - earlyBlockTime > earlyBlockSeconds)
+            earlyBlockTime = -1f;
+        else if (Rally.gameState == GameManager.GameState.Spiked && TryBlock())
+            earlyBlockTime = -1f;
     }
 
     // Check the game state in relation to the player
@@ -175,6 +238,8 @@ public class BallInteract : NetworkBehaviour
         // the menu could otherwise serve or hit the ball. Online, pausing only stops that player's own input.
         bool localPaused = GameManager.Instance.isLocal && PauseMenu.Instance != null && PauseMenu.Instance.GameIsPaused;
 
+        if (hasLocalInput && !localPaused) HandleEarlyBlock();
+
         // If the player can hit the ball
         if (hasLocalInput && !localPaused && CanHit())
         {
@@ -184,7 +249,7 @@ public class BallInteract : NetworkBehaviour
             bool bloPressed = GameManager.Instance.isLocal ? playerInput.actions["Block"].WasPressedThisFrame() : blockPressed;
 
             // Check the game state
-            switch (GameManager.Instance.gameState)
+            switch (Rally.gameState)
             {
                 // Ball has just been spiked or blocked
                 case GameManager.GameState.Spiked: case GameManager.GameState.Blocked:
@@ -285,7 +350,7 @@ public class BallInteract : NetworkBehaviour
                     if (blockTouch) blockTouch = false;
                     
                     // Christofort: checks if the player is the server then stops them from moving
-                    if (GameManager.Instance.server == gameObject)
+                    if (Rally.server == gameObject)
                     {
                         serverMovement.controlMovement(false,true);
                         // Force player to face forward toward the net, accounting for rotation offset
@@ -309,7 +374,8 @@ public class BallInteract : NetworkBehaviour
                         // Consume input from server rpc
                         if (!GameManager.Instance.isLocal) offActionPressed = false;
 
-                        if (GameManager.Instance.server == gameObject && GameManager.IsCountdownComplete())
+                        // No countdown in the training court
+                        if (Rally.server == gameObject && (practiceBall != null || GameManager.IsCountdownComplete()))
                         {
                             ServeBall();
                         }
@@ -339,45 +405,45 @@ public class BallInteract : NetworkBehaviour
     public bool CanHit()
     {
         // If either of the two managers used in this method are not instantiated, return false
-        if (GameManager.Instance == null || BallManager.Instance == null) return false;
+        if (GameManager.Instance == null || !HasBall) return false;
 
         // The ball is switched off while a pelican has it in its mouth. Other birds shouldn't be able to "hit" it then,
         // since that would change whose turn it is without the ball going anywhere.
-        if (!BallManager.Instance.gameObject.activeInHierarchy) return false;
+        if (!Ball.gameObject.activeInHierarchy) return false;
 
         // During a serve, the server and ball are intentionally on the same side.
-        if (GameManager.Instance.gameState == GameManager.GameState.PointStart
-            && GameManager.Instance.server == gameObject)
+        if (Rally.gameState == GameManager.GameState.PointStart
+            && Rally.server == gameObject)
             return true;
 
         // If the ball is on the OTHER side of the court, can't hit the ball
-        if (BallManager.Instance.transform.position.x * transform.position.x < 0)
+        if (Ball.transform.position.x * transform.position.x < 0)
             return false;
-            
-        GameManager gameManager = GameManager.Instance;
+
+        IRally rally = Rally;
         // If the point has ended, they cannot hit the ball
-        if (gameManager.gameState.Equals(GameManager.GameState.PointEnd)) return false;
+        if (rally.gameState.Equals(GameManager.GameState.PointEnd)) return false;
         
         // If this player just hit the ball, they cannot hit it again
-        if (gameObject.Equals(gameManager.lastHit)) return false;
+        if (gameObject.Equals(rally.lastHit)) return false;
 
         // If the ball has been served by the other team, they can hit
-        if (!gameManager.leftAttack.Equals(onLeft) && gameManager.gameState.Equals(GameManager.GameState.Served)) return true;
+        if (!rally.leftAttack.Equals(onLeft) && rally.gameState.Equals(GameManager.GameState.Served)) return true;
 
         // If it's the player's turn to serve, they can hit
-        if (gameManager.leftAttack.Equals(onLeft) && gameManager.gameState.Equals(GameManager.GameState.PointStart)
-            && gameManager.server == gameObject) return true;
+        if (rally.leftAttack.Equals(onLeft) && rally.gameState.Equals(GameManager.GameState.PointStart)
+            && rally.server == gameObject) return true;
 
         // If the ball has been served by a teammate, they cannot hit it
-        if (gameManager.leftAttack.Equals(onLeft) && gameManager.gameState.Equals(GameManager.GameState.Served)) return false;
+        if (rally.leftAttack.Equals(onLeft) && rally.gameState.Equals(GameManager.GameState.Served)) return false;
 
         // If the ball is on this side of the court and it has not been spiked yet, they can hit it
-        if (gameManager.leftAttack.Equals(onLeft) && !gameManager.gameState.Equals(GameManager.GameState.Spiked)) return true;
+        if (rally.leftAttack.Equals(onLeft) && !rally.gameState.Equals(GameManager.GameState.Spiked)) return true;
 
         // If the ball is on the other side of the court and has been spiked, they can hit, else they cannot
-        return !gameManager.leftAttack.Equals(onLeft)
-            && (gameManager.gameState.Equals(GameManager.GameState.Spiked)
-            || gameManager.gameState.Equals(GameManager.GameState.Blocked));
+        return !rally.leftAttack.Equals(onLeft)
+            && (rally.gameState.Equals(GameManager.GameState.Spiked)
+            || rally.gameState.Equals(GameManager.GameState.Blocked));
     }
 
     // Bump the ball
@@ -397,30 +463,32 @@ public class BallInteract : NetworkBehaviour
         blockTouch = false;
 
         // The ball will be bumped a minimum of five units
-        float height = MathF.Max(5.0f, ballRb.transform.position.y + 3.0f);
+        float height = MathF.Max(5.0f, BallRb.transform.position.y + 3.0f);
         
         // Set the ball's intial velocity and destination and null out the unblockable owner
-        SetBallInitVelocity(ballRb, bumpToLocation, height);
-        BallManager.Instance.goingTo = bumpToLocation;
-        BallManager.Instance.offCourse = false;
-        if (BallManager.Instance.unblockableOwner != null) BallManager.Instance.unblockableOwner = null;
+        SetBallInitVelocity(BallRb, bumpToLocation, height);
+        Ball.goingTo = bumpToLocation;
+        Ball.offCourse = false;
+        if (Ball.unblockableOwner != null) Ball.unblockableOwner = null;
 
         // Play the bump sound for the bird
         AudioManager.PlayBirdSound(birdType, SoundType.BUMP, 1.0f);
         AudioManager.PlayBallPlayerInteractionSound();
 
         // handle vfx
-        HitEffects.Instance.PlayEffect(HitEffects.HitType.BumpSetServe, playerID);
+        HitEffects.Instance.PlayEffect(HitEffects.HitType.BumpSetServe, playerID, Ball.transform.position);
 
         // Update game manager fields
-        GameManager.Instance.gameState = GameManager.GameState.Bumped;
-        GameManager.Instance.lastHit = gameObject;
-        GameManager.Instance.leftAttack = onLeft;
+        Rally.gameState = GameManager.GameState.Bumped;
+        Rally.lastHit = gameObject;
+        Rally.leftAttack = onLeft;
         // trigger animation
         if (animator != null)
         {
             animator.SetTriggerSynced("Bump");
         }
+
+        BallTouched?.Invoke(this, TouchType.Bump);
     }
 
     // Bump the third touch over the net. It goes high and slow to the middle of the other court, so it's much easier
@@ -437,30 +505,32 @@ public class BallInteract : NetworkBehaviour
         blockTouch = false;
 
         // A tall, floaty arc, well over the net
-        float height = MathF.Max(7.0f, ballRb.transform.position.y + 3.0f);
-        SetBallInitVelocity(ballRb, overToLocation, height);
-        BallManager.Instance.goingTo = overToLocation;
-        BallManager.Instance.offCourse = false;
-        if (BallManager.Instance.unblockableOwner != null) BallManager.Instance.unblockableOwner = null;
+        float height = MathF.Max(7.0f, BallRb.transform.position.y + 3.0f);
+        SetBallInitVelocity(BallRb, overToLocation, height);
+        Ball.goingTo = overToLocation;
+        Ball.offCourse = false;
+        if (Ball.unblockableOwner != null) Ball.unblockableOwner = null;
 
         AudioManager.PlayBirdSound(birdType, SoundType.BUMP, 1.0f);
         AudioManager.PlayBallPlayerInteractionSound();
-        HitEffects.Instance.PlayEffect(HitEffects.HitType.BumpSetServe, playerID);
+        HitEffects.Instance.PlayEffect(HitEffects.HitType.BumpSetServe, playerID, Ball.transform.position);
 
-        GameManager.Instance.gameState = GameManager.GameState.Served;
-        GameManager.Instance.lastHit = gameObject;
-        GameManager.Instance.leftAttack = onLeft;
+        Rally.gameState = GameManager.GameState.Served;
+        Rally.lastHit = gameObject;
+        Rally.leftAttack = onLeft;
         if (animator != null)
         {
             animator.SetTriggerSynced("Bump");
         }
+
+        BallTouched?.Invoke(this, TouchType.BumpOver);
     }
 
     // Set the ball
     public void SetBall()
     {
         // If the ball's velocity is not coming down, then you can't set the ball
-        if (BallManager.Instance.gameObject.GetComponent<Rigidbody>().linearVelocity.y >= 0) return;
+        if (BallRb.linearVelocity.y >= 0) return;
         
         // Set the setting location to middle of court as default
         setToLocation = new Vector3(2f, 0f, 0f);
@@ -485,35 +555,37 @@ public class BallInteract : NetworkBehaviour
         // Debug.LogFormat("ServeToLocation after checking direction: {0}", setToLocation);
 
         // The ball will be set a minimum of five units
-        float height = MathF.Max(5.0f, ballRb.transform.position.y + 3.0f);
+        float height = MathF.Max(5.0f, BallRb.transform.position.y + 3.0f);
 
         // Set the ball's initial velocity and destination
-        SetBallInitVelocity(ballRb, setToLocation, height);
-        BallManager.Instance.goingTo = setToLocation;
-        BallManager.Instance.offCourse = false;
+        SetBallInitVelocity(BallRb, setToLocation, height);
+        Ball.goingTo = setToLocation;
+        Ball.offCourse = false;
 
         // Play the set sound for the bird
         AudioManager.PlayBirdSound(birdType, SoundType.SET, 1.0f);
         AudioManager.PlayBallPlayerInteractionSound();
 
         // handle vfx
-        HitEffects.Instance.PlayEffect(HitEffects.HitType.BumpSetServe, playerID);
+        HitEffects.Instance.PlayEffect(HitEffects.HitType.BumpSetServe, playerID, Ball.transform.position);
 
         // Update game manager fields
-        GameManager.Instance.gameState = GameManager.GameState.Set;
-        GameManager.Instance.lastHit = gameObject;
+        Rally.gameState = GameManager.GameState.Set;
+        Rally.lastHit = gameObject;
         if (animator != null)
         {
             animator.SetTriggerSynced("Set");
         }
+
+        BallTouched?.Invoke(this, TouchType.Set);
     }
 
     // Spike the ball
     public bool CanSpikeBall()
     {
         if (GameManager.Instance == null
-            || (GameManager.Instance.gameState != GameManager.GameState.Bumped
-                && GameManager.Instance.gameState != GameManager.GameState.Set))
+            || (Rally.gameState != GameManager.GameState.Bumped
+                && Rally.gameState != GameManager.GameState.Set))
             return false;
 
         return CanHit() && IsPlayerNearBall();
@@ -545,22 +617,22 @@ public class BallInteract : NetworkBehaviour
         }
 
         // Set the ball's initial velocity and destination
-        SetBallInitVelocity(ballRb, spikeToLocation, -1.0f);
-        BallManager.Instance.addSpikeSpeed(); // ducky: Add additional spike speed to ball velocity
-        BallManager.Instance.incSpikeSpeed(); // ducky: Increment additional spike speed after ball velocity has been increased
-        BallManager.Instance.goingTo = spikeToLocation;
-        BallManager.Instance.offCourse = false;
+        SetBallInitVelocity(BallRb, spikeToLocation, -1.0f);
+        Ball.addSpikeSpeed(); // ducky: Add additional spike speed to ball velocity
+        Ball.incSpikeSpeed(); // ducky: Increment additional spike speed after ball velocity has been increased
+        Ball.goingTo = spikeToLocation;
+        Ball.offCourse = false;
 
         // Play the spike sound for the bird
         AudioManager.PlayBirdSound(birdType, SoundType.SPIKE, 1.0f);
         AudioManager.PlayBallPlayerInteractionSound();
 
         // handle vfx
-        HitEffects.Instance.PlayEffect(HitEffects.HitType.Spike, playerID);
+        HitEffects.Instance.PlayEffect(HitEffects.HitType.Spike, playerID, Ball.transform.position);
 
         // Update game manager fields
-        GameManager.Instance.gameState = GameManager.GameState.Spiked;
-        GameManager.Instance.lastHit = gameObject;
+        Rally.gameState = GameManager.GameState.Spiked;
+        Rally.lastHit = gameObject;
         if (animator != null)
         {
             animator.SetTriggerSynced("Spike");
@@ -568,6 +640,8 @@ public class BallInteract : NetworkBehaviour
 
         // Fire any offensive ability that was armed before this spike (e.g. Penguin, Phoenix).
         GetComponent<BirdAbilityController>()?.TryTriggerArmedAbility(AbilitySlot.Offensive);
+
+        BallTouched?.Invoke(this, TouchType.Spike);
     }
 
     public void ServeBall()
@@ -596,26 +670,28 @@ public class BallInteract : NetworkBehaviour
         }
 
         // Set the ball's initial velocity and destination
-        SetBallInitVelocity(ballRb, serveToLocation, 6.0f);
-        BallManager.Instance.goingTo = serveToLocation;
-        BallManager.Instance.offCourse = false;
+        SetBallInitVelocity(BallRb, serveToLocation, 6.0f);
+        Ball.goingTo = serveToLocation;
+        Ball.offCourse = false;
 
         // Play serve sound
         AudioManager.PlayBallPlayerInteractionSound();
 
         // handle vfx
-        HitEffects.Instance.PlayEffect(HitEffects.HitType.BumpSetServe, playerID);
+        HitEffects.Instance.PlayEffect(HitEffects.HitType.BumpSetServe, playerID, Ball.transform.position);
 
         // Update game manager fields
-        GameManager.Instance.gameState = GameManager.GameState.Served;
-        GameManager.Instance.lastHit = gameObject;
-        GameManager.Instance.leftAttack = onLeft;
+        Rally.gameState = GameManager.GameState.Served;
+        Rally.lastHit = gameObject;
+        Rally.leftAttack = onLeft;
         serverMovement.controlMovement(true,true); // christofort: let the server move after gameState updates
         serverMovement.overrideRotation = false; // allow normal rotation after serve
         if (animator != null)
         {
             animator.SetTriggerSynced("Spike");
         }
+
+        BallTouched?.Invoke(this, TouchType.Serve);
     }
 
     public void BlockBall()
@@ -630,14 +706,14 @@ public class BallInteract : NetworkBehaviour
         }
 
         // handle vfx
-        HitEffects.Instance.PlayEffect(HitEffects.HitType.Block, playerID);
+        HitEffects.Instance.PlayEffect(HitEffects.HitType.Block, playerID, Ball.transform.position);
         
         // If the incoming spike is marked unblockable, only allow block
         // when the spike was NOT from the unblockable owner.
-        if (BallManager.Instance.unblockableOwner != null)
+        if (Ball.unblockableOwner != null)
         {
             // If the last spiker matches the unblockable owner, prevent blocking
-            if (GameManager.Instance.lastHit == BallManager.Instance.unblockableOwner)
+            if (Rally.lastHit == Ball.unblockableOwner)
             {
                 Debug.Log("Block attempted but spike is unblockable.");
                 return;
@@ -652,27 +728,29 @@ public class BallInteract : NetworkBehaviour
         float height = blocked ? -1.0f  : 8.0f;
 
         // Set ball stuff
-        SetBallInitVelocity(ballRb, blockToLocation, height);
-        BallManager.Instance.goingTo = blockToLocation;
-        BallManager.Instance.offCourse = false;
+        SetBallInitVelocity(BallRb, blockToLocation, height);
+        Ball.goingTo = blockToLocation;
+        Ball.offCourse = false;
 
         // Update game state if full block
         if (blocked) 
         {
-            GameManager.Instance.gameState = GameManager.GameState.Blocked;
-            GameManager.Instance.lastHit = gameObject;
-            GameManager.Instance.leftAttack = onLeft;
+            Rally.gameState = GameManager.GameState.Blocked;
+            Rally.lastHit = gameObject;
+            Rally.leftAttack = onLeft;
         }
         if (animator != null)
         {
             animator.SetTriggerSynced("Block");
         }
+
+        BallTouched?.Invoke(this, blocked ? TouchType.Block : TouchType.BlockTouch);
     }
 
     private bool GetBlockToLocation()
     {
         // If the ball is close to the player when they try to block, do a successful block
-        Vector3 ballPosition = BallManager.Instance.gameObject.transform.position;
+        Vector3 ballPosition = Ball.transform.position;
         float blockDist = Vector3.Distance(GetClosestContactPoint(ballPosition).position + transform.forward, ballPosition);
         if (blockDist < interactionRadius / 2)
         {
@@ -694,14 +772,15 @@ public class BallInteract : NetworkBehaviour
         else // Else, blocked far from player, will be a block touch
         {
             // Set block to location to some fraction of a distance to where it was supposed to be spiked
-            blockToLocation = BallManager.Instance.goingTo * 0.5f;
+            blockToLocation = Ball.goingTo * 0.5f;
 
             // Return a block touch
             blockTouch = true;
 
             // It counts as this team touching the ball, so if it goes out from here, this team loses the point
             // (a "TOUCH"). A full block or the next bump/set/spike is a newer touch, which replaces this one.
-            if (ScoreManager.Instance != null) ScoreManager.Instance.lastPhysicalTouch = gameObject;
+            // Practice balls don't score
+            if (practiceBall == null && ScoreManager.Instance != null) ScoreManager.Instance.lastPhysicalTouch = gameObject;
             return false;
         }
     }
@@ -750,7 +829,7 @@ public class BallInteract : NetworkBehaviour
             initVel.Normalize();
 
             // If blocking, want half of the spike speed stuff (game state has not changed yet)
-            if (GameManager.Instance.gameState.Equals(GameManager.GameState.Spiked))
+            if (Rally.gameState.Equals(GameManager.GameState.Spiked))
             {
                 // Reduce block force
                 initVel *= baseSpikeSpeed * (1.0f + spikeStat * 0.1f) * 0.5f;

@@ -68,7 +68,13 @@ public class HitEffects : MonoBehaviour
     /// </param>
     public void PlayEffect(HitType hitType, int playerIndex)
     {
-        NetworkFx.ForwardHitEffect(hitType, playerIndex);
+        PlayEffect(hitType, playerIndex, BallManager.Instance.gameObject.transform.position);
+    }
+
+    // For practice balls, which aren't at the match ball's position. Clients play it in the same place.
+    public void PlayEffect(HitType hitType, int playerIndex, Vector3 spawnPosition)
+    {
+        NetworkFx.ForwardHitEffect(hitType, playerIndex, spawnPosition);
 
         GameObject prefab = ResolvePrefab(hitType, playerIndex);
 
@@ -80,8 +86,6 @@ public class HitEffects : MonoBehaviour
             return;
         }
 
-        // Spawn at the ball's world position
-        Vector3 spawnPosition = BallManager.Instance.gameObject.transform.position;
         GameObject vfxInstance = Instantiate(prefab, spawnPosition, Quaternion.identity);
 
         // Auto-destroy once the particle system finishes

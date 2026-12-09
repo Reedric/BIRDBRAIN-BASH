@@ -106,9 +106,6 @@ public class CharacterSelectManager : MonoBehaviour
     [Tooltip("Minimum stick magnitude to trigger a snap move")]
     public float inputDeadzone = 0.5f;
 
-    [Tooltip("Minimum seconds between directional snap moves (per player)")]
-    public float inputRepeatDelay = 0.12f;
-
     [Tooltip("Bobbing amplitude in pixels when hovering over a target")]
     public float hoverBobAmplitude = 6f;
 
@@ -140,7 +137,8 @@ public class CharacterSelectManager : MonoBehaviour
 
     // Per-player runtime state for snapping and smoothing
     private int[] currentTargetIndex = new int[4];
-    private float[] lastMoveTime = new float[4];
+    private readonly MenuNavigation[] navigation = { new(), new(), new(), new() };
+    private readonly bool[] usingKeys = new bool[4]; // The keyboard player is on the arrow keys or WASD, not the mouse
     private Vector2[] desiredScreenPositions = new Vector2[4];
     private bool[] isHoveringTarget = new bool[4];
     // Per-player currently selected Selectable (for navigation)
@@ -255,7 +253,6 @@ public class CharacterSelectManager : MonoBehaviour
         for (int i = 0; i < currentTargetIndex.Length; ++i)
         {
             currentTargetIndex[i] = -1;
-            lastMoveTime[i] = -999f;
             desiredScreenPositions[i] = new Vector2(Screen.width / 2f, Screen.height / 2f);
             isHoveringTarget[i] = false;
         }
@@ -570,6 +567,22 @@ public class CharacterSelectManager : MonoBehaviour
 
         if (state.isKBM && Mouse.current != null)
         {
+            Keyboard keyboard = Keyboard.current;
+            Vector2 keys = MenuNavigation.Read(keyboard);
+            bool keyPress = keyboard != null && (keyboard.enterKey.wasPressedThisFrame
+                || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame);
+
+            // The arrow keys or WASD move between targets the same as a controller does, until the mouse is moved again
+            if (MenuMouse.UsedThisFrame()) usingKeys[playerIndex] = false;
+            else if (!usingKeys[playerIndex] && (keys != Vector2.zero || keyPress) && !StartUsingKeys(playerIndex, state, keys)) keyPress = false;
+
+            if (usingKeys[playerIndex])
+            {
+                state.inputDirection = keys;
+                if (keyPress) PressTarget(playerIndex, state);
+                return;
+            }
+
             state.cursorPosition = Mouse.current.position.ReadValue();
             UpdateMouseHover(playerIndex, state.cursorPosition);
 
@@ -590,31 +603,50 @@ public class CharacterSelectManager : MonoBehaviour
             {
                 // Read stick direction but do not freely move the cursor. Directional input
                 // will be used to snap between selectable UI targets instead.
-                state.inputDirection = pad.leftStick.ReadValue();
+                state.inputDirection = MenuNavigation.Read(pad);
 
-                if (pad.aButton.wasPressedThisFrame)
-                {
-                    // Snap cursor position to current desired target before pressing
-                    if (currentTargetIndex[playerIndex] >= 0)
-                        state.cursorPosition = desiredScreenPositions[playerIndex];
+                if (pad.aButton.wasPressedThisFrame) PressTarget(playerIndex, state);
 
-                    PlayCursorPressAnimation(playerIndex);
-                    bool activated = false;
-                    int targetIndex = currentTargetIndex[playerIndex];
-                    if (targetIndex >= 0)
-                        activated = TryActivateTargetAtIndex(targetIndex, playerIndex);
-
-                    if (activated)
-                        AudioManager.PlayButtonSelectSound();
-
-                    if (!activated)
-                        HandlePlayerButtonPress(playerIndex);
-                }
-
-                if (!isOnline && pad.startButton.wasPressedThisFrame)
-                    playerReady[playerIndex] = !playerReady[playerIndex];
+                // Start does the same as the Start Game button, once everyone has picked a bird
+                bool settingsOpen = matchSettings != null && matchSettings.IsMenuOpen;
+                if (!isOnline && !settingsOpen && pad.startButton.wasPressedThisFrame)
+                    BeginMatch();
             }
         }
+    }
+
+    // Presses whatever the player's cursor is on: A on a controller, or Enter or Space on the keyboard
+    private void PressTarget(int playerIndex, PlayerInputState state)
+    {
+        // Snap cursor position to current desired target before pressing
+        if (currentTargetIndex[playerIndex] >= 0)
+            state.cursorPosition = desiredScreenPositions[playerIndex];
+
+        PlayCursorPressAnimation(playerIndex);
+
+        int targetIndex = currentTargetIndex[playerIndex];
+        if (targetIndex >= 0 && TryActivateTargetAtIndex(targetIndex, playerIndex))
+            AudioManager.PlayButtonSelectSound();
+        else
+            HandlePlayerButtonPress(playerIndex);
+    }
+
+    // Switches the keyboard player from the mouse to the keys. They carry on from whatever the mouse was on. If it
+    // wasn't on anything, the cursor goes to the nearest target and this press does nothing else, which this returns
+    // false for.
+    private bool StartUsingKeys(int playerIndex, PlayerInputState state, Vector2 keys)
+    {
+        usingKeys[playerIndex] = true;
+        if (currentTargetIndex[playerIndex] >= 0) return true;
+
+        int closest = FindClosestSelectableIndex(state.cursorPosition);
+        currentTargetIndex[playerIndex] = closest;
+        currentSelectable[playerIndex] = closest >= 0 && closest < uiSelectables.Count ? uiSelectables[closest] : null;
+        if (closest >= 0) desiredScreenPositions[playerIndex] = GetPreferredScreenPosition(uiTargets[closest]);
+
+        // Uses up this push of the keys, so holding them waits before moving on
+        navigation[playerIndex].ShouldMove(MenuNavigation.ToDirection(keys, inputDeadzone));
+        return false;
     }
 
     // Picks up whichever of the player's devices they used last, so they can swap between mouse and controller (or
@@ -662,7 +694,7 @@ public class CharacterSelectManager : MonoBehaviour
         PlayerInputState state = playerInputStates[playerIndex];
 
         // On the mouse, the cursor goes exactly where the mouse is
-        if (state.isKBM)
+        if (state.isKBM && !usingKeys[playerIndex])
         {
             Vector2 screenPos = state.cursorPosition;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(
@@ -677,12 +709,11 @@ public class CharacterSelectManager : MonoBehaviour
             return;
         }
 
-        // Gamepad: handle directional snapping
-        Vector2 stick = state.inputDirection;
-        float mag = stick.magnitude;
+        // Gamepad or keys: handle directional snapping
+        Vector2Int direction = MenuNavigation.ToDirection(state.inputDirection, inputDeadzone);
 
         // When stick is pushed beyond deadzone, attempt to navigate using Selectable.navigation
-        if (mag >= inputDeadzone && Time.time - lastMoveTime[playerIndex] >= inputRepeatDelay && uiSelectables.Count > 0)
+        if (navigation[playerIndex].ShouldMove(direction) && uiSelectables.Count > 0)
         {
             Selectable cur = currentSelectable[playerIndex];
             if (cur == null)
@@ -700,32 +731,26 @@ public class CharacterSelectManager : MonoBehaviour
             if (cur != null)
             {
                 Navigation nav = cur.navigation;
-                Selectable next = null;
-                // Determine primary axis from stick
-                if (Mathf.Abs(stick.x) > Mathf.Abs(stick.y))
-                {
-                    next = (stick.x > 0f) ? nav.selectOnRight : nav.selectOnLeft;
-                }
-                else
-                {
-                    next = (stick.y > 0f) ? nav.selectOnUp : nav.selectOnDown;
-                }
+                Selectable next = direction.x > 0 ? nav.selectOnRight
+                    : direction.x < 0 ? nav.selectOnLeft
+                    : direction.y > 0 ? nav.selectOnUp
+                    : nav.selectOnDown;
 
-                if (next != null)
+                // No link that way, or one to something that isn't showing (like the settings behind the
+                // Match Settings button while they're closed): the nearest target that way instead
+                int idx = next != null ? uiSelectables.IndexOf(next) : -1;
+                if (idx < 0) idx = FindClosestTargetInDirection(currentTargetIndex[playerIndex], direction);
+
+                if (idx >= 0 && idx != currentTargetIndex[playerIndex])
                 {
-                    int idx = uiSelectables.IndexOf(next);
-                    if (idx >= 0 && idx != currentTargetIndex[playerIndex])
-                    {
-                        currentTargetIndex[playerIndex] = idx;
-                        currentSelectable[playerIndex] = next;
-                        desiredScreenPositions[playerIndex] = GetPreferredScreenPosition(uiTargets[idx]);
-                        isHoveringTarget[playerIndex] = false;
-                        lastMoveTime[playerIndex] = Time.time;
-                        AudioManager.PlayButtonHoverSound();
-                        // Also update EventSystem selection for consistency
-                        if (EventSystem.current != null)
-                            EventSystem.current.SetSelectedGameObject(next.gameObject);
-                    }
+                    currentTargetIndex[playerIndex] = idx;
+                    currentSelectable[playerIndex] = uiSelectables[idx];
+                    desiredScreenPositions[playerIndex] = GetPreferredScreenPosition(uiTargets[idx]);
+                    isHoveringTarget[playerIndex] = false;
+                    AudioManager.PlayButtonHoverSound();
+                    // Also update EventSystem selection for consistency
+                    if (EventSystem.current != null && uiSelectables[idx] != null)
+                        EventSystem.current.SetSelectedGameObject(uiSelectables[idx].gameObject);
                 }
             }
         }
@@ -936,6 +961,15 @@ public class CharacterSelectManager : MonoBehaviour
                 }
             }
         }
+
+        // The list changed, so each player's place in it did too. Anyone whose target isn't showing any more starts
+        // again from whatever's nearest their cursor.
+        for (int i = 0; i < currentTargetIndex.Length; ++i)
+        {
+            int index = currentSelectable[i] != null ? uiSelectables.IndexOf(currentSelectable[i]) : -1;
+            currentTargetIndex[i] = index;
+            if (index < 0) currentSelectable[i] = null;
+        }
     }
 
     // Returns the preferred screen-space position for a target: use the transform center and clamp to screen bounds.
@@ -950,44 +984,18 @@ public class CharacterSelectManager : MonoBehaviour
         return center;
     }
 
-    // Find the closest uiTargets index from a given screen point biased by an optional direction.
-    // If direction magnitude is > 0, prefer targets that are roughly in that direction from the fromPoint.
-    private int FindClosestTargetIndex(Vector2 fromPoint, Vector2 direction)
+    // The nearest target that way from the given one, for when it has no link in that direction
+    private int FindClosestTargetInDirection(int fromIndex, Vector2Int direction)
     {
-        if (uiTargets == null || uiTargets.Count == 0) return -1;
+        if (fromIndex < 0 || fromIndex >= uiTargets.Count) return -1;
 
-        int bestIndex = -1;
-        float bestScore = float.MaxValue;
-
-        Vector2 dir = direction.normalized;
-        bool useDir = direction.sqrMagnitude > 0.001f;
-
-        for (int i = 0; i < uiTargets.Count; ++i)
+        return MenuNavigation.ClosestInDirection(GetPreferredScreenPosition(uiTargets[fromIndex]), direction, uiTargets.Count, i =>
         {
-            RectTransform rt = uiTargets[i];
-            Vector2 targetScreen = GetPreferredScreenPosition(rt);
-            Vector2 toTarget = targetScreen - fromPoint;
-            float dist = toTarget.sqrMagnitude;
-
-            float score = dist;
-
-            if (useDir)
-            {
-                Vector2 toDir = toTarget.normalized;
-                float dot = Vector2.Dot(dir, toDir);
-                // Favor targets that are in roughly the same direction (dot near 1).
-                // Subtract from score so higher dot = lower score.
-                score = dist * (1f - Mathf.Clamp01((dot + 1f) / 2f));
-            }
-
-            if (score < bestScore)
-            {
-                bestScore = score;
-                bestIndex = i;
-            }
-        }
-
-        return bestIndex;
+            Selectable selectable = uiSelectables[i];
+            bool usable = i != fromIndex && uiTargets[i] != null && uiTargets[i].gameObject.activeInHierarchy
+                && (selectable == null || selectable.IsInteractable());
+            return usable ? GetPreferredScreenPosition(uiTargets[i]) : null;
+        });
     }
 
     // Find the closest selectable index to a screen point (used for initial placement and fallbacks)
@@ -1190,6 +1198,13 @@ public class CharacterSelectManager : MonoBehaviour
     private bool TryActivateSelectable(Selectable selectable, int playerIndex)
     {
         if (selectable == null) return false;
+
+        // The button itself always opens it for player 1, so this makes it open for whoever pressed it
+        if (matchSettings != null && selectable == matchSettings.MatchSettingsButtonRef)
+        {
+            ToggleMatchSettings(playerIndex);
+            return true;
+        }
 
         if (selectable.TryGetComponent<BirdSelectButton>(out BirdSelectButton birdButton))
         {
@@ -1533,7 +1548,8 @@ public class CharacterSelectManager : MonoBehaviour
     {
         if (isOnline)
         {
-            StartNetworkedLobbyForNumPlayers.Instance.RequestStartMatchRpc();
+            // Only the host starts an online match
+            if (NetworkManager.Singleton.IsServer) StartNetworkedLobbyForNumPlayers.Instance.RequestStartMatchRpc();
             return;
         }
 
@@ -1620,7 +1636,8 @@ public class CharacterSelectManager : MonoBehaviour
         int localSlot = -1;
         for (int slot = 0; slot < onlineCardBirds.Length; ++slot)
         {
-            bool isHuman = slot < lobby.Players.Count;
+            // A player who left is played by an AI, which shows like an empty spot
+            bool isHuman = slot < lobby.Players.Count && !lobby.Players[slot].isAI;
             int birdIndex = -1;
             if (isHuman)
             {
@@ -1652,7 +1669,8 @@ public class CharacterSelectManager : MonoBehaviour
 
         if (localSlot != localOnlineSlot) SetLocalOnlineSlot(localSlot);
 
-        if (goButton != null) goButton.enabled = lobby.CanStartMatch();
+        // Only the host gets the GO button
+        if (goButton != null) goButton.enabled = lobby.CanStartMatch() && NetworkManager.Singleton.IsServer;
     }
 
     // Until a player picks their bird, their card shows their name (or "AI" for an empty slot)

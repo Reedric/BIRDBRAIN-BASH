@@ -10,8 +10,9 @@ public class BirdAbilityInput : MonoBehaviour
 
     // PlayerInput messages, which are for local matches. Online input comes through PlayerNetworkController instead.
     // The player who paused keeps their controls so they can use the menu, which shouldn't also fire abilities.
-    public void OnOffensiveAbility() { if (!NetworkSession.IsOnline && !LocalMatchPaused) ActivateOffensive(); }
-    public void OnDefensiveAbility() { if (!NetworkSession.IsOnline && !LocalMatchPaused) ActivateDefensive(); }
+    // Abilities are off during the training court's drills
+    public void OnOffensiveAbility() { if (!NetworkSession.IsOnline && !LocalMatchPaused && !TrainingCourt.AbilitiesLocked) ActivateOffensive(); }
+    public void OnDefensiveAbility() { if (!NetworkSession.IsOnline && !LocalMatchPaused && !TrainingCourt.AbilitiesLocked) ActivateDefensive(); }
 
     private static bool LocalMatchPaused => PauseMenu.Instance != null && PauseMenu.Instance.GameIsPaused;
 

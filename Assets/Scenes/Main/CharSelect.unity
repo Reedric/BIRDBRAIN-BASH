@@ -8262,7 +8262,7 @@ MonoBehaviour:
     m_SelectOnUp: {fileID: 0}
     m_SelectOnDown: {fileID: 336894330}
     m_SelectOnLeft: {fileID: 0}
-    m_SelectOnRight: {fileID: 336894330}
+    m_SelectOnRight: {fileID: 1450339476}
   m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 0, g: 0.03921604, b: 1, a: 0}

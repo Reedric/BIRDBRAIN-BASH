@@ -23,6 +23,9 @@ public static class PlayerNames
     // Steam names go up to 32 characters. A little under that keeps any name within what LobbyPlayer can hold.
     public const int MaxLength = 30;
 
+    // Longest name that fits on the lobby, character select and match cards. Longer ones end in "..."
+    public const int MaxShownLength = 14;
+
     private static string localName;
     private static Task<string> lookup;
 
@@ -49,7 +52,16 @@ public static class PlayerNames
     // The name to show for a player, with "Player 2" and so on for a player whose name isn't known (yet)
     public static string Display(string name, int playerIndex)
     {
-        return string.IsNullOrWhiteSpace(name) ? $"Player {playerIndex + 1}" : name;
+        return string.IsNullOrWhiteSpace(name) ? $"Player {playerIndex + 1}" : Shorten(name);
+    }
+
+    // Cuts a long name down to fit the cards, like "SuperLongSte..."
+    public static string Shorten(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return name;
+
+        name = name.Trim();
+        return name.Length > MaxShownLength ? name.Substring(0, MaxShownLength - 3).TrimEnd() + "..." : name;
     }
 
     // Trims a name down to what can be sent and shown
@@ -110,9 +122,10 @@ public static class PlayerNames
     {
         try
         {
-            if (!SteamAPI.Init())
+            if (SteamAPI.InitEx(out string error) != ESteamAPIInitResult.k_ESteamAPIInitResult_OK)
             {
-                Debug.Log("[PlayerNames] Steam isn't running for this game, so Unity's generated names get used instead.");
+                Debug.Log($"[PlayerNames] Steam didn't start ({error}), so Unity's generated names get used instead. "
+                    + "Steam has to be open, and the game launched from Steam or with steam_appid.txt next to it.");
                 return false;
             }
         }

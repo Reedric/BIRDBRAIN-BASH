@@ -181,7 +181,7 @@ public class HUDManager : MonoBehaviour
     {
         if (playerIndex < 0 || playerIndex >= playerNames.Length) return;
 
-        playerNames[playerIndex] = playerName;
+        playerNames[playerIndex] = PlayerNames.Shorten(playerName);
         ApplyPlayerName(playerIndex);
     }
 

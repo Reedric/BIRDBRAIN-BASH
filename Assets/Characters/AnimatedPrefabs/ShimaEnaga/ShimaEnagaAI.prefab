@@ -1768,7 +1768,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 1004503665
+  GlobalObjectIdHash: 3833312254
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -2000,6 +2000,10 @@ MonoBehaviour:
       NameHash: 1121630246
       Synchronize: 1
       ParameterType: 9
+    - name: walkSpeed
+      NameHash: 1214965104
+      Synchronize: 1
+      ParameterType: 1
   AnimatorParametersExpanded: 0
 --- !u!114 &4124685980956849435
 MonoBehaviour:
@@ -2035,6 +2039,8 @@ MonoBehaviour:
   maxAirSpeed: 6
   jumpForce: 9
   rotationSpeed: 10
+  walkAnimationSpeed: 5
+  groundStopTime: 0.2
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
   rotationOffsetEuler: {x: 0, y: 180, z: 0}

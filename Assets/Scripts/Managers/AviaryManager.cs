@@ -56,6 +56,16 @@ public class AviaryManager : MonoBehaviour
     [SerializeField] private Texture strIndicator; // Texture indicating strength
     [SerializeField] private Texture eIndicator; // Texture indicating empty/absence
 
+    [Header("Try It Out")]
+    [Tooltip("Shown with the bird information. Opens free practice in the training court with that bird.")]
+    [SerializeField] private CanvasGroup tryItOut;
+
+    [Tooltip("The button that can be clicked. A or Enter also press it.")]
+    [SerializeField] private RectTransform tryItOutButton;
+
+    [Tooltip("Says which button to press")]
+    [SerializeField] private TMP_Text tryItOutPrompt;
+
     private Vector3 birdsEyeViewPos; // The position for the birds eye view
     private Quaternion birdsEyeViewRot; // The orientation of the birds eye view
     private CameraState cameraState; // State the camera is in 
@@ -124,9 +134,6 @@ public class AviaryManager : MonoBehaviour
     [Tooltip("Minimum stick magnitude to trigger a snap move")]
     public float inputDeadzone = 0.5f;
 
-    [Tooltip("Minimum seconds between directional snap moves (per player)")]
-    public float inputRepeatDelay = 0.12f;
-
     [Tooltip("Bobbing amplitude in pixels when hovering over a target")]
     public float hoverBobAmplitude = 6f;
 
@@ -148,7 +155,8 @@ public class AviaryManager : MonoBehaviour
 
     // Per-player runtime state for snapping and smoothing
     private int currentTargetIndex;
-    private float lastMoveTime;
+    private readonly MenuNavigation navigation = new();
+    private bool usingKeys; // On the arrow keys or WASD, rather than the mouse
     private Vector2 desiredScreenPosition;
     private bool isHoveringTarget;
     // Per-player currently selected Selectable (for navigation)
@@ -211,9 +219,67 @@ public class AviaryManager : MonoBehaviour
 
         CollectUITargets();
         currentTargetIndex = -1;
-        lastMoveTime = -999f;
         desiredScreenPosition = new Vector2(Screen.width / 2f, Screen.height / 2f);
         isHoveringTarget = false;
+
+        // Only shown on the bird information screen
+        if (tryItOut != null) tryItOut.gameObject.SetActive(false);
+    }
+
+    private void UpdateTryItOut()
+    {
+        if (tryItOut == null) return;
+
+        bool showing = cameraState != CameraState.BirdsEye;
+        if (tryItOut.gameObject.activeSelf != showing) tryItOut.gameObject.SetActive(showing);
+        if (!showing) return;
+
+        tryItOut.alpha = birdInfo.alpha;
+
+        if (tryItOutPrompt != null)
+        {
+            bool keyboard = LocalPlayerDevices.KeyboardUsedLast || Gamepad.all.Count == 0;
+            Gamepad pad = LocalPlayerDevices.LastUsedGamepad ?? Gamepad.current;
+            string padButton = pad != null ? (pad.buttonSouth.shortDisplayName ?? pad.buttonSouth.displayName) : "A";
+            tryItOutPrompt.text = keyboard ? "Press Enter or click" : $"Press {padButton}";
+        }
+
+        // Wait until the camera has reached the bird
+        if (cameraState != CameraState.FrontOfBird) return;
+
+        bool pressed = Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame
+            || Keyboard.current.numpadEnterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame);
+
+        foreach (Gamepad gamepad in Gamepad.all)
+        {
+            if (gamepad.buttonSouth.wasPressedThisFrame) pressed = true;
+        }
+
+        if (tryItOutButton != null && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            Canvas canvas = tryItOutButton.GetComponentInParent<Canvas>();
+            Camera canvasCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            if (RectTransformUtility.RectangleContainsScreenPoint(tryItOutButton, Mouse.current.position.ReadValue(), canvasCamera))
+                pressed = true;
+        }
+
+        if (pressed) TryBirdOut();
+    }
+
+    // Free practice with the bird being shown, for one player, then back to the Aviary
+    private void TryBirdOut()
+    {
+        if (NetworkSession.IsOnline) return;
+
+        AudioManager.PlayButtonSelectSound();
+
+        bool keyboard = LocalPlayerDevices.KeyboardUsedLast || Gamepad.all.Count == 0;
+        DataTransferManager.isLocal = true;
+        DataTransferManager.isKBMInput = new List<bool> { keyboard };
+        DataTransferManager.selectedBirds = new List<BirdType> { birdType };
+
+        TrainingCourt.Request(SceneManager.GetActiveScene().name, "Aviary", freePracticeOnly: true);
+        SceneManager.LoadScene(GameSettings.EnsureInstance().PickMapScene());
     }
 
     // Update is called once per frame
@@ -222,7 +288,8 @@ public class AviaryManager : MonoBehaviour
         // Update cursor positions and handle input for each player
         UpdatePlayerInput();
         UpdatePlayerCursor();
-    
+        UpdateTryItOut();
+
 
         // Wait for button press to change state
         InputAction action = InputSystem.actions.FindActionMap("UI").FindAction("Cancel");
@@ -445,6 +512,22 @@ public class AviaryManager : MonoBehaviour
 
         if (state.isKBM)
         {
+            Keyboard keyboard = Keyboard.current;
+            Vector2 keys = MenuNavigation.Read(keyboard);
+            bool keyPress = keyboard != null && (keyboard.enterKey.wasPressedThisFrame
+                || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame);
+
+            // The arrow keys or WASD move between targets the same as a controller does, until the mouse is moved again
+            if (MenuMouse.UsedThisFrame()) usingKeys = false;
+            else if (!usingKeys && (keys != Vector2.zero || keyPress) && !StartUsingKeys(state, keys)) keyPress = false;
+
+            if (usingKeys)
+            {
+                state.inputDirection = keys;
+                if (keyPress) PressTarget(state);
+                return;
+            }
+
             state.cursorPosition = Mouse.current.position.ReadValue();
             UpdateMouseHover(state.cursorPosition);
 
@@ -461,28 +544,42 @@ public class AviaryManager : MonoBehaviour
             {
                 // Read stick direction but do not freely move the cursor. Directional input
                 // will be used to snap between selectable UI targets instead.
-                state.inputDirection = pad.leftStick.ReadValue();
+                state.inputDirection = MenuNavigation.Read(pad);
 
-                if (pad.aButton.wasPressedThisFrame)
-                {
-                    // Snap cursor position to current desired target before pressing
-                    if (currentTargetIndex >= 0)
-                        state.cursorPosition = desiredScreenPosition;
-
-                    PlayCursorPressAnimation();
-                    bool activated = false;
-                    int targetIndex = currentTargetIndex;
-                    if (targetIndex >= 0)
-                        activated = TryActivateTargetAtIndex(targetIndex);
-
-                    if (activated)
-                        AudioManager.PlayButtonSelectSound();
-
-                    if (!activated)
-                        HandlePlayerButtonPress();
-                }
+                if (pad.aButton.wasPressedThisFrame) PressTarget(state);
             }
         }
+    }
+
+    // Presses whatever the cursor is on: A on a controller, or Enter or Space on the keyboard
+    private void PressTarget(PlayerInputState state)
+    {
+        // Snap cursor position to current desired target before pressing
+        if (currentTargetIndex >= 0)
+            state.cursorPosition = desiredScreenPosition;
+
+        PlayCursorPressAnimation();
+
+        if (currentTargetIndex >= 0 && TryActivateTargetAtIndex(currentTargetIndex))
+            AudioManager.PlayButtonSelectSound();
+        else
+            HandlePlayerButtonPress();
+    }
+
+    // Switches from the mouse to the keys. They carry on from whatever the mouse was on. If it wasn't on anything, the
+    // cursor goes to the nearest target and this press does nothing else, which this returns false for.
+    private bool StartUsingKeys(PlayerInputState state, Vector2 keys)
+    {
+        usingKeys = true;
+        if (currentTargetIndex >= 0) return true;
+
+        currentTargetIndex = FindClosestSelectableIndex(state.cursorPosition);
+        currentSelectable = currentTargetIndex >= 0 ? uiSelectables[currentTargetIndex] : null;
+        if (currentTargetIndex >= 0) desiredScreenPosition = GetPreferredScreenPosition(uiTargets[currentTargetIndex]);
+
+        // Uses up this push of the keys, so holding them waits before moving on
+        navigation.ShouldMove(MenuNavigation.ToDirection(keys, inputDeadzone));
+        return false;
     }
 
     private void UpdatePlayerCursor()
@@ -497,7 +594,7 @@ public class AviaryManager : MonoBehaviour
         PlayerInputState state = playerInputState;
 
         // On the mouse, the cursor goes exactly where the mouse is
-        if (state.isKBM)
+        if (state.isKBM && !usingKeys)
         {
             Vector2 screenPos = state.cursorPosition;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(
@@ -511,11 +608,10 @@ public class AviaryManager : MonoBehaviour
         }
 
         // Gamepad: handle directional snapping
-        Vector2 stick = state.inputDirection;
-        float mag = stick.magnitude;
+        Vector2Int direction = MenuNavigation.ToDirection(state.inputDirection, inputDeadzone);
 
         // When stick is pushed beyond deadzone, attempt to navigate using Selectable.navigation
-        if (mag >= inputDeadzone && Time.time - lastMoveTime >= inputRepeatDelay && uiSelectables.Count > 0)
+        if (navigation.ShouldMove(direction) && uiSelectables.Count > 0)
         {
             Selectable cur = currentSelectable;
             if (cur == null)
@@ -533,32 +629,25 @@ public class AviaryManager : MonoBehaviour
             if (cur != null)
             {
                 Navigation nav = cur.navigation;
-                Selectable next = null;
-                // Determine primary axis from stick
-                if (Mathf.Abs(stick.x) > Mathf.Abs(stick.y))
-                {
-                    next = (stick.x > 0f) ? nav.selectOnRight : nav.selectOnLeft;
-                }
-                else
-                {
-                    next = (stick.y > 0f) ? nav.selectOnUp : nav.selectOnDown;
-                }
+                Selectable next = direction.x > 0 ? nav.selectOnRight
+                    : direction.x < 0 ? nav.selectOnLeft
+                    : direction.y > 0 ? nav.selectOnUp
+                    : nav.selectOnDown;
 
-                if (next != null)
+                // No link that way (like on the back button): the nearest target that way instead
+                int idx = next != null ? uiSelectables.IndexOf(next) : -1;
+                if (idx < 0) idx = FindClosestTargetInDirection(currentTargetIndex, direction);
+
+                if (idx >= 0 && idx != currentTargetIndex)
                 {
-                    int idx = uiSelectables.IndexOf(next);
-                    if (idx >= 0 && idx != currentTargetIndex)
-                    {
-                        currentTargetIndex = idx;
-                        currentSelectable = next;
-                        desiredScreenPosition = GetPreferredScreenPosition(uiTargets[idx]);
-                        isHoveringTarget = false;
-                        lastMoveTime= Time.time;
-                        AudioManager.PlayButtonHoverSound();
-                        // Also update EventSystem selection for consistency
-                        if (EventSystem.current != null)
-                            EventSystem.current.SetSelectedGameObject(next.gameObject);
-                    }
+                    currentTargetIndex = idx;
+                    currentSelectable = uiSelectables[idx];
+                    desiredScreenPosition = GetPreferredScreenPosition(uiTargets[idx]);
+                    isHoveringTarget = false;
+                    AudioManager.PlayButtonHoverSound();
+                    // Also update EventSystem selection for consistency
+                    if (EventSystem.current != null && currentSelectable != null)
+                        EventSystem.current.SetSelectedGameObject(currentSelectable.gameObject);
                 }
             }
         }
@@ -850,6 +939,20 @@ public class AviaryManager : MonoBehaviour
         return best;
     }
 
+    // The nearest target that way from the given one, for when it has no link in that direction
+    private int FindClosestTargetInDirection(int fromIndex, Vector2Int direction)
+    {
+        if (fromIndex < 0 || fromIndex >= uiTargets.Count) return -1;
+
+        return MenuNavigation.ClosestInDirection(GetPreferredScreenPosition(uiTargets[fromIndex]), direction, uiTargets.Count, i =>
+        {
+            Selectable selectable = uiSelectables[i];
+            bool usable = i != fromIndex && uiTargets[i] != null && uiTargets[i].gameObject.activeInHierarchy
+                && (selectable == null || selectable.IsInteractable());
+            return usable ? GetPreferredScreenPosition(uiTargets[i]) : null;
+        });
+    }
+
     // Returns the preferred screen-space position for a target: use the transform center and clamp to screen bounds.
     private Vector2 GetPreferredScreenPosition(RectTransform rt)
     {
@@ -1073,6 +1176,9 @@ public class AviaryManager : MonoBehaviour
             Selectable[] selectables = mainCanvas.GetComponentsInChildren<Selectable>(true);
             foreach (var s in selectables)
             {
+                // Try It Out has its own input (UpdateTryItOut), so the cursor skips it
+                if (tryItOut != null && s.transform.IsChildOf(tryItOut.transform)) continue;
+
                 RectTransform rt = s.GetComponent<RectTransform>();
                 if (rt != null && !uiTargets.Contains(rt))
                 {

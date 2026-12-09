@@ -6742,6 +6742,8 @@ MonoBehaviour:
   maxAirSpeed: 4
   jumpForce: 5
   rotationSpeed: 10
+  walkAnimationSpeed: 5
+  groundStopTime: 0.2
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
   rotationOffsetEuler: {x: 0, y: 0, z: 0}
@@ -6767,7 +6769,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 3172341080
+  GlobalObjectIdHash: 973035629
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -6849,21 +6851,21 @@ MonoBehaviour:
     Layer: 0
     OriginatingState: 2081823275
     DestinationState: -1036680761
-    TransitionDuration: 0.5980584
+    TransitionDuration: 0.15
     TriggerNameHash: -1036680761
     TransitionIndex: 1
   - IsCrossFadeExit: 0
     Layer: 0
     OriginatingState: 2081823275
     DestinationState: -564567236
-    TransitionDuration: 0.4787442
+    TransitionDuration: 0.15
     TriggerNameHash: -564567236
     TransitionIndex: 2
   - IsCrossFadeExit: 0
     Layer: 0
     OriginatingState: 2081823275
     DestinationState: 779695502
-    TransitionDuration: 0.45610172
+    TransitionDuration: 0.15
     TriggerNameHash: 779695502
     TransitionIndex: 3
   - IsCrossFadeExit: 0
@@ -6877,21 +6879,21 @@ MonoBehaviour:
     Layer: 0
     OriginatingState: 765711723
     DestinationState: -1036680761
-    TransitionDuration: 0.5000756
+    TransitionDuration: 0.15
     TriggerNameHash: -1036680761
     TransitionIndex: 1
   - IsCrossFadeExit: 0
     Layer: 0
     OriginatingState: 765711723
     DestinationState: -564567236
-    TransitionDuration: 0.35005045
+    TransitionDuration: 0.15
     TriggerNameHash: -564567236
     TransitionIndex: 2
   - IsCrossFadeExit: 0
     Layer: 0
     OriginatingState: 765711723
     DestinationState: 779695502
-    TransitionDuration: 0.80975777
+    TransitionDuration: 0.15
     TriggerNameHash: 779695502
     TransitionIndex: 3
   - IsCrossFadeExit: 0
@@ -6927,6 +6929,10 @@ MonoBehaviour:
       NameHash: -143450222
       Synchronize: 1
       ParameterType: 9
+    - name: walkSpeed
+      NameHash: 1214965104
+      Synchronize: 1
+      ParameterType: 1
   AnimatorParametersExpanded: 0
 --- !u!114 &7167551609944872448
 MonoBehaviour:

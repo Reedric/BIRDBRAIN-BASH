@@ -178,9 +178,9 @@ public class NetworkFx : NetworkBehaviour
             Instance.SetStunLoopRpc(netObj, playing);
     }
 
-    public static void ForwardHitEffect(HitEffects.HitType hitType, int playerIndex)
+    public static void ForwardHitEffect(HitEffects.HitType hitType, int playerIndex, Vector3 position)
     {
-        if (CanForward) Instance.PlayHitEffectRpc(hitType, playerIndex);
+        if (CanForward) Instance.PlayHitEffectRpc(hitType, playerIndex, position);
     }
 
     public static void ForwardHud(HudEvent hudEvent, int playerIndex, float first = 0f, float second = 0f, bool flag = false)
@@ -368,9 +368,9 @@ public class NetworkFx : NetworkBehaviour
     }
 
     [Rpc(SendTo.NotServer)]
-    private void PlayHitEffectRpc(HitEffects.HitType hitType, int playerIndex)
+    private void PlayHitEffectRpc(HitEffects.HitType hitType, int playerIndex, Vector3 position)
     {
-        if (HitEffects.Instance != null) HitEffects.Instance.PlayEffect(hitType, playerIndex);
+        if (HitEffects.Instance != null) HitEffects.Instance.PlayEffect(hitType, playerIndex, position);
     }
 
     [Rpc(SendTo.NotServer)]

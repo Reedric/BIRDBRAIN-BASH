@@ -11,9 +11,12 @@ using UnityEngine;
 public class ShimaEnagaCottonball : MonoBehaviour
 {
     [Header("Bounce")]
+    [Tooltip("Upward speed for a bird that lands on top of the cottonball")]
     [SerializeField] private float bounceForce = 7f;
-    [SerializeField] private float minimumUpwardForce = 3f;
-    [SerializeField] private float randomHorizontalForce = 5f;
+    [Tooltip("How much faster than its top speed a bird that runs into the side gets pushed away. Has to be over its top speed or its own movement cancels the push straight away.")]
+    [SerializeField] private float sideBounceSpeed = 8f;
+    [Tooltip("Small hop on a side bounce, so the bird slides off instead of dragging along the floor")]
+    [SerializeField] private float sideBounceHop = 2f;
 
     [Header("Squash & Stretch")]
     [SerializeField] private float squashAmount = 0.75f;
@@ -165,7 +168,7 @@ public class ShimaEnagaCottonball : MonoBehaviour
             1.0f
         );
 
-        BounceBird(bird);
+        Vector3 pushDirection = BounceBird(bird);
 
         // Stop any squash/stretch still in progress so back-to-back
         // touches don't leave two coroutines fighting over the
@@ -177,7 +180,7 @@ public class ShimaEnagaCottonball : MonoBehaviour
         }
 
         transform.localScale = originalScale;
-        squashStretchRoutine = StartCoroutine(SquashAndStretch());
+        squashStretchRoutine = StartCoroutine(SquashAndStretch(pushDirection));
 
         // Allow another bird collision after the animation has
         // started. This means the cottonball remains usable.
@@ -248,76 +251,84 @@ public class ShimaEnagaCottonball : MonoBehaviour
         return birdIsLeft;
     }
 
-    private void BounceBird(GameObject bird)
+    // Birds that land on top bounce up. Birds that run into the side get pushed away along the floor.
+    // Returns the way the bird was pushed, for the squash.
+    private Vector3 BounceBird(GameObject bird)
     {
         Rigidbody birdRb = bird.GetComponent<Rigidbody>();
 
         if (birdRb == null)
-            return;
+            return Vector3.up;
 
-        // Push the bird opposite the way it's moving so
-        // the knockback is a left/right shove and not a
-        // coin flip. If the bird is basically standing still, push it
-        // away from the cottonball instead. Random is only the
-        // fallback for when both of those are zero.
-        Vector2 currentHorizontal = new Vector2(
-            birdRb.linearVelocity.x,
-            birdRb.linearVelocity.z
-        );
+        if (LandedOnTop(bird, birdRb))
+        {
+            Vector3 velocity = birdRb.linearVelocity;
+            birdRb.linearVelocity = new Vector3(velocity.x, bounceForce, velocity.z);
+            return Vector3.up;
+        }
+
+        // Away from the cottonball. If the bird is right on top of its middle, back the way it came.
+        Vector3 awayFromBall = bird.transform.position - transform.position;
+        Vector2 away = new Vector2(awayFromBall.x, awayFromBall.z);
+        Vector2 currentHorizontal = new Vector2(birdRb.linearVelocity.x, birdRb.linearVelocity.z);
 
         Vector2 horizontalDirection;
+        if (away.sqrMagnitude > 0.01f) horizontalDirection = away.normalized;
+        else if (currentHorizontal.sqrMagnitude > 0.01f) horizontalDirection = -currentHorizontal.normalized;
+        else horizontalDirection = Random.insideUnitCircle.normalized;
 
-        if (currentHorizontal.sqrMagnitude > 0.01f)
-        {
-            horizontalDirection = -currentHorizontal.normalized;
-        }
-        else
-        {
-            Vector3 awayFromBall = bird.transform.position - transform.position;
-            Vector2 away = new Vector2(awayFromBall.x, awayFromBall.z);
-
-            horizontalDirection = away.sqrMagnitude > 0.01f
-                ? away.normalized
-                : Random.insideUnitCircle.normalized;
-        }
-
-        Vector3 forceDirection = new Vector3(
-            horizontalDirection.x,
-            0f,
-            horizontalDirection.y
+        float pushSpeed = TopSpeed(bird) + sideBounceSpeed;
+        birdRb.linearVelocity = new Vector3(
+            horizontalDirection.x * pushSpeed,
+            sideBounceHop,
+            horizontalDirection.y * pushSpeed
         );
 
-        // Make sure the bird gets a decent horizontal push.
-        forceDirection *= randomHorizontalForce;
-
-        // Always give the bird some upward launch.
-        forceDirection.y = Mathf.Max(
-            minimumUpwardForce,
-            bounceForce
-        );
-
-        birdRb.linearVelocity = Vector3.zero;
-        birdRb.AddForce(
-            forceDirection,
-            ForceMode.VelocityChange
-        );
+        return new Vector3(horizontalDirection.x, 0f, horizontalDirection.y);
     }
 
-    private IEnumerator SquashAndStretch()
+    // The bird is over the cottonball (not beside it), above its middle, and not going up. Heights alone aren't
+    // enough, since some birds' bodies start above their feet, so they'd count as on top while standing next to it.
+    private bool LandedOnTop(GameObject bird, Rigidbody birdRb)
+    {
+        Collider ownCollider = GetComponent<Collider>();
+        Collider birdCollider = bird.GetComponent<Collider>();
+        if (ownCollider == null || birdCollider == null)
+            return false;
+
+        Bounds own = ownCollider.bounds;
+        Bounds body = birdCollider.bounds;
+        Vector2 across = new Vector2(body.center.x - own.center.x, body.center.z - own.center.z);
+
+        return across.magnitude < own.extents.x
+            && body.min.y > own.center.y
+            && birdRb.linearVelocity.y <= 0.5f;
+    }
+
+    private static float TopSpeed(GameObject bird)
+    {
+        if (bird.TryGetComponent(out CharacterMovement movement))
+            return Mathf.Max(movement.maxGroundSpeed, movement.maxAirSpeed);
+
+        if (bird.TryGetComponent(out AIBehavior ai))
+            return Mathf.Max(ai.maxGroundSpeed, ai.maxAirSpeed);
+
+        return 0f;
+    }
+
+    // Squashes along the way the bird was pushed: flat for a bird bouncing off the top, sideways for one
+    // running into it
+    private IEnumerator SquashAndStretch(Vector3 pushDirection)
     {
         transform.localScale = originalScale;
 
-        Vector3 squashScale = new Vector3(
-            originalScale.x * stretchAmount,
-            originalScale.y * squashAmount,
-            originalScale.z * stretchAmount
-        );
+        Vector3 squashAxis;
+        if (pushDirection.y > 0.5f) squashAxis = Vector3.up;
+        else if (Mathf.Abs(pushDirection.x) >= Mathf.Abs(pushDirection.z)) squashAxis = Vector3.right;
+        else squashAxis = Vector3.forward;
 
-        Vector3 stretchScale = new Vector3(
-            originalScale.x * squashAmount,
-            originalScale.y * stretchAmount,
-            originalScale.z * squashAmount
-        );
+        Vector3 squashScale = ScaleAlong(squashAxis, squashAmount, stretchAmount);
+        Vector3 stretchScale = ScaleAlong(squashAxis, stretchAmount, squashAmount);
 
         // Animate through each pose instead of snapping to it, so the
         // squash/stretch looks like motion.
@@ -326,6 +337,16 @@ public class ShimaEnagaCottonball : MonoBehaviour
         yield return LerpScale(stretchScale, originalScale, squashDuration);
 
         squashStretchRoutine = null;
+    }
+
+    // The resting scale, times alongAxis on the axis and acrossAxis on the other two
+    private Vector3 ScaleAlong(Vector3 axis, float alongAxis, float acrossAxis)
+    {
+        return new Vector3(
+            originalScale.x * (axis.x > 0f ? alongAxis : acrossAxis),
+            originalScale.y * (axis.y > 0f ? alongAxis : acrossAxis),
+            originalScale.z * (axis.z > 0f ? alongAxis : acrossAxis)
+        );
     }
 
     private IEnumerator LerpScale(Vector3 from, Vector3 to, float duration)

@@ -52,6 +52,7 @@ public class CharacterMovement : NetworkBehaviour
 
     private PlayerInput playerInput; // Input of the player for local multiplayer functionality
     private bool networkedJumpHeld; // If the player is holding jump, set by the input RPC for online multiplayer
+    private bool waitForJumpRelease; // Set when a local match resumes, until jump is let go of
     private bool inputInverted; // If this player's online movement input is flipped
     private Rigidbody rb; // Rigid body of the character
     public bool grounded = false; // If the character is touching the ground
@@ -185,6 +186,8 @@ public class CharacterMovement : NetworkBehaviour
         if (GameManager.Instance == null) return;
 
         Move();
+
+        if (waitForJumpRelease && !RawJumpHeld) waitForJumpRelease = false;
 
         // Check if jump is being held, from this machine's input or from the input RPC
         if (JumpHeld)
@@ -474,9 +477,15 @@ public class CharacterMovement : NetworkBehaviour
 
     // Whether jump is being held. Abilities should use this instead of reading PlayerInput,
     // since online input arrives through PlayerNetworkController.
-    public bool JumpHeld => GameManager.Instance.isLocal
+    public bool JumpHeld => !waitForJumpRelease && RawJumpHeld;
+
+    private bool RawJumpHeld => GameManager.Instance.isLocal
         ? playerInput != null && playerInput.actions["Jump"].IsPressed()
         : networkedJumpHeld;
+
+    // For when the game resumes from the pause menu. The press of A or Space that picked Resume would otherwise also
+    // make the bird jump, so jump is ignored until it's let go of.
+    public void WaitForJumpRelease() => waitForJumpRelease = true;
 
     // Setter for holding jump from the PlayerNetworkController component.
     public void SetJumpHeld(bool held)

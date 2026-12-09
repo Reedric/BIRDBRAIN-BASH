@@ -20,11 +20,13 @@ public class BallVisibilityAids : MonoBehaviour
     private Color ringTint; // Fades towards the closest bird's colour
     private bool ringWasShowing;
     private readonly GameObject[] birds = new GameObject[4];
+    private PracticeBall practiceBall; // Null on the match ball
 
     private void Awake()
     {
         settings = BallVisibilitySettings.Instance;
         ballRenderer = GetComponentInChildren<MeshRenderer>();
+        practiceBall = GetComponent<PracticeBall>();
 
         // Not a child of the ball, since the ball spins as it flies and would spin these with it
         aidsRoot = new GameObject("Ball Visibility Aids");
@@ -45,7 +47,7 @@ public class BallVisibilityAids : MonoBehaviour
         ring.sharedMaterial = spriteMaterial;
         ring.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         ring.receiveShadows = false;
-        ring.sprite = settings.ringSprite != null ? settings.ringSprite : CreatePlainRingSprite();
+        ring.sprite = RingSprite;
 
         SetVisible(false);
     }
@@ -65,8 +67,11 @@ public class BallVisibilityAids : MonoBehaviour
         if (aidsRoot == null) return;
 
         // Only during a rally, from the serve until the point is over. (Scenes without a match, like a tutorial,
-        // have no GameManager, so they always show.)
-        if (GameManager.Instance != null && !GameManager.PointInProgress())
+        // have no GameManager, so they always show.) Practice balls show them while they're in play.
+        bool live = practiceBall != null
+            ? practiceBall.InPlay
+            : GameManager.Instance == null || GameManager.PointInProgress();
+        if (!live)
         {
             line.enabled = false;
             ring.enabled = false;
@@ -112,7 +117,9 @@ public class BallVisibilityAids : MonoBehaviour
     private Color GetRingColor(Vector3 ballPosition)
     {
         Color target = settings.ringColor;
-        if (settings.tintWithClosestPlayer && TryGetClosestPlayer(ballPosition, out int playerID))
+        if (practiceBall != null)
+            target = MenuStyle.GetPlayerColor(practiceBall.OwnerPlayerID);
+        else if (settings.tintWithClosestPlayer && TryGetClosestPlayer(ballPosition, out int playerID))
             target = MenuStyle.GetPlayerColor(playerID);
 
         // Fade to a new colour rather than switching straight to it. Coming back for a new rally starts on the right one.
@@ -169,15 +176,32 @@ public class BallVisibilityAids : MonoBehaviour
         return playerID >= 0;
     }
 
-    private float FindFloorHeight(Vector3 ballPosition)
+    private float FindFloorHeight(Vector3 ballPosition) => FloorHeightBelow(ballPosition);
+
+    public static float FloorHeightBelow(Vector3 position)
     {
-        // From well above the ball, in case the ball has dipped just under the floor
-        Vector3 rayStart = new Vector3(ballPosition.x, ballPosition.y + 1f, ballPosition.z);
+        BallVisibilitySettings settings = BallVisibilitySettings.Instance;
+
+        // From well above the point, in case it has dipped just under the floor
+        Vector3 rayStart = new Vector3(position.x, position.y + 1f, position.z);
         if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, 200f, settings.floorLayers, QueryTriggerInteraction.Ignore))
             return hit.point.y;
 
         return settings.fallbackFloorHeight;
     }
+
+    public static Sprite RingSprite
+    {
+        get
+        {
+            Sprite setSprite = BallVisibilitySettings.Instance.ringSprite;
+            if (setSprite != null) return setSprite;
+            if (plainRingSprite == null) plainRingSprite = CreatePlainRingSprite();
+            return plainRingSprite;
+        }
+    }
+
+    private static Sprite plainRingSprite;
 
     private void SetVisible(bool visible)
     {

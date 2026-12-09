@@ -26,8 +26,14 @@ public static class BallTurn
         {
             case GameManager.GameState.Served:
             case GameManager.GameState.Spiked:
-            case GameManager.GameState.Blocked:
                 return !onAttackingTeam;
+
+            // Either team can play a blocked ball, whichever side it's on (same as BallInteract.CanHit).
+            // Usually that's the team that got blocked, but a block can drop on the blockers' side too.
+            case GameManager.GameState.Blocked:
+                if (BallManager.Instance == null) return !onAttackingTeam;
+                bool ballOnLeft = BallManager.Instance.transform.position.x < 0f;
+                return ballOnLeft == birdOnLeft;
 
             case GameManager.GameState.Bumped:
             case GameManager.GameState.Set:

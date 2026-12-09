@@ -177,6 +177,7 @@ public class AudioManager : MonoBehaviour
     private static AudioManager instance;
     private AudioSource audioSource;
     private AudioSource backgroundAudioSource;
+    private AudioSource pauseAudioSource; // Separate, so the match music can wait where it is while paused
     private float baseSfxVolume; // What the sound effects' audio source is set to in the Inspector
     private readonly System.Collections.Generic.Dictionary<GameObject, AudioSource> stunLoopSources = new();
     void Awake()
@@ -190,6 +191,9 @@ public class AudioManager : MonoBehaviour
         // Create background audio source
         backgroundAudioSource = instance.gameObject.AddComponent<AudioSource>();
         backgroundAudioSource.loop = true;
+        pauseAudioSource = instance.gameObject.AddComponent<AudioSource>();
+        pauseAudioSource.loop = true;
+        pauseAudioSource.playOnAwake = false;
         // Only play on awake if explicitly allowed
         // For menus: play background music
         // For game scenes: don't play anything (game music plays after countdown)
@@ -214,6 +218,10 @@ public class AudioManager : MonoBehaviour
         if (backgroundAudioSource != null)
         {
             backgroundAudioSource.volume = muteBackgroundMusic ? 0f : PlayerOptions.MusicVolume;
+        }
+        if (pauseAudioSource != null)
+        {
+            pauseAudioSource.volume = muteBackgroundMusic ? 0f : PlayerOptions.MusicVolume;
         }
 
         // Picks up changes from the options screen, which can be opened in the middle of a match
@@ -310,6 +318,9 @@ public class AudioManager : MonoBehaviour
         instance.backgroundAudioSource.clip = audioClip;
         instance.backgroundAudioSource.volume = volume * 0.2f;
         instance.backgroundAudioSource.Play();
+
+        // Started while the pause menu is open (online, the countdown keeps going), so it waits for the resume
+        if (instance.pauseAudioSource.isPlaying) instance.backgroundAudioSource.Pause();
     }
 
     // Stops background track if needed
@@ -318,14 +329,35 @@ public class AudioManager : MonoBehaviour
         instance.backgroundAudioSource.Stop();
     }
 
+    // Holds the match music where it is and plays the pause track. The pause track picks up where it was last time
+    // instead of starting over.
     public static void PlayPauseTrack(float volume = 1.0f)
     {
-        if (instance.pauseTrack != null)
+        if (instance == null) return;
+
+        instance.backgroundAudioSource.Pause();
+
+        AudioSource pauseSource = instance.pauseAudioSource;
+        if (instance.pauseTrack == null || pauseSource.isPlaying) return;
+
+        if (pauseSource.clip != instance.pauseTrack)
         {
-            instance.backgroundAudioSource.clip = instance.pauseTrack;
-            instance.backgroundAudioSource.volume = volume * 0.2f;
-            instance.backgroundAudioSource.Play();
+            pauseSource.clip = instance.pauseTrack;
+            pauseSource.Play();
         }
+        else
+        {
+            pauseSource.UnPause();
+        }
+    }
+
+    // Stops the pause track and carries on with the match music from where it was
+    public static void ResumeAfterPause()
+    {
+        if (instance == null) return;
+
+        instance.pauseAudioSource.Pause();
+        instance.backgroundAudioSource.UnPause();
     }
 
     public static void PlayDefaultBackground()
@@ -333,9 +365,20 @@ public class AudioManager : MonoBehaviour
         PlayRandomTrack(instance.backgroundTracks);
     }
 
-    // Play game-specific music (called after countdown finishes)
+    // Play game-specific music (called after countdown finishes). Does nothing if it's already going, like when the
+    // training court started it before free practice's countdown.
     public static void PlayGameMusic()
     {
+        if (instance == null) return;
+
+        // Already playing (or paused on) one of the tracks this would pick from. Maps without their own match music
+        // use the background tracks.
+        AudioClip[] tracks = HasPlayableTrack(instance.gameMusicTracks) ? instance.gameMusicTracks : instance.backgroundTracks;
+        AudioSource source = instance.backgroundAudioSource;
+        if (source.clip != null && tracks != null && System.Array.IndexOf(tracks, source.clip) >= 0
+            && (source.isPlaying || source.time > 0f))
+            return;
+
         if (HasPlayableTrack(instance.gameMusicTracks))
         {
             PlayRandomTrack(instance.gameMusicTracks);

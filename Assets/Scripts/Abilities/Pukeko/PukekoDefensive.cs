@@ -13,6 +13,7 @@ public class PukekoDefensive : BirdAbility
     [SerializeField] private float dashSpeed = 10f;
 
     private bool isDashing = false;
+    public bool IsDashing => isDashing; // The ball doesn't pass through a dashing pukeko (BallManager)
     private Rigidbody rb;
     private CharacterMovement characterMovement;
     private BallInteract ballInteract;
