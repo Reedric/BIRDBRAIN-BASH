@@ -23,6 +23,7 @@ public static class NetworkSetupTool
     private const string mainMenuScenePath = "Assets/Scenes/Main/MainMenu.unity";
     private const string networkingScenePath = "Assets/Scenes/Roderic/Networking.unity";
     private const string characterSelectScenePath = "Assets/Scenes/Main/CharSelect.unity";
+    private const string practiceBallPrefabPath = "Assets/Resources/" + PracticeBall.ResourcePath + ".prefab";
 
     private static readonly string[] gameScenePaths =
     {
@@ -42,6 +43,7 @@ public static class NetworkSetupTool
 
         string startingScene = SceneManager.GetActiveScene().path;
 
+        CreatePracticeBallIfMissing();
         List<string> networkedPrefabPaths = FindNetworkedPrefabPaths();
         foreach (string path in networkedPrefabPaths)
             SetUpNetworkedPrefab(path);
@@ -104,8 +106,48 @@ public static class NetworkSetupTool
                 paths.Add(path);
         }
 
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(practiceBallPrefabPath) != null)
+            paths.Add(practiceBallPrefabPath);
+
         paths.Sort();
         return paths;
+    }
+
+    // The training court's practice ball, copied from the beach map's ball. Only made if it's missing, so changes to
+    // it are kept. The networking parts get added with everything else.
+    private static void CreatePracticeBallIfMissing()
+    {
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(practiceBallPrefabPath) != null) return;
+
+        EditorSceneManager.OpenScene(gameScenePaths[0]);
+        BallManager matchBall = Object.FindFirstObjectByType<BallManager>(FindObjectsInactive.Include);
+        if (matchBall == null)
+        {
+            Debug.LogError("[NetworkSetupTool] Couldn't find the ball in the beach map to make the practice ball from.");
+            return;
+        }
+
+        GameObject ball = new(PracticeBall.ResourcePath) { layer = matchBall.gameObject.layer };
+        ball.transform.localScale = matchBall.transform.lossyScale;
+
+        CopyComponent<MeshFilter>(matchBall.gameObject, ball);
+        CopyComponent<MeshRenderer>(matchBall.gameObject, ball);
+        CopyComponent<SphereCollider>(matchBall.gameObject, ball);
+        CopyComponent<Rigidbody>(matchBall.gameObject, ball);
+        ball.AddComponent<PracticeBall>();
+        ball.AddComponent<BallVisibilityAids>();
+
+        PrefabUtility.SaveAsPrefabAsset(ball, practiceBallPrefabPath);
+        Object.DestroyImmediate(ball);
+    }
+
+    private static void CopyComponent<T>(GameObject from, GameObject to) where T : Component
+    {
+        if (!from.TryGetComponent(out T source)) return;
+
+        T copy = to.GetComponent<T>();
+        if (copy == null) copy = to.AddComponent<T>();
+        EditorUtility.CopySerialized(source, copy);
     }
 
     private static void SetUpNetworkedPrefab(string path)
@@ -150,6 +192,9 @@ public static class NetworkSetupTool
         typeof(NetworkObject)
             .GetMethod("OnValidate", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Invoke(netObj, null);
+
+        // So the id gets saved, including on a prefab that was only just made (like the practice ball)
+        EditorUtility.SetDirty(netObj);
 
         if (netObj.PrefabIdHash == 0)
             Debug.LogError($"[NetworkSetupTool] {path} did not get a network id, so it can't be spawned.");

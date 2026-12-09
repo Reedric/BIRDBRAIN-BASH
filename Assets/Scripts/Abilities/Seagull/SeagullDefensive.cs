@@ -15,12 +15,14 @@ public class SeagullDefensive : BirdAbility
     private BallInteract ballInteraction;
     private RigidbodyConstraints constraintsBeforeDash;
     private bool isDashing;
+    private CharacterMovement characterMovement;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         rb = GetComponent<Rigidbody>();
         ballInteraction = GetComponent<BallInteract>();
+        characterMovement = GetComponent<CharacterMovement>();
     }
 
     private bool CanDashToBall()
@@ -40,13 +42,26 @@ public class SeagullDefensive : BirdAbility
 
         // Trigger defensive ability animation if animator exists
         var myBallInteract = GetComponent<BallInteract>();
-        
-        float fixedY = 0.5f;
+        if (myBallInteract.animator != null)
+            myBallInteract.animator.SetTriggerSynced("DefensiveAbility");
+
+        // The height the seagull stands at. This was a fixed 0.5, which isn't where the seagull stands, so it got
+        // pinned into or above the court for the dash and popped back when it ended.
+        float fixedY = GetStandingHeight();
 
         //Freeze Y so the dash stays level
         if (!isDashing) constraintsBeforeDash = rb.constraints;
         isDashing = true;
         rb.constraints = RigidbodyConstraints.FreezeRotation | RigidbodyConstraints.FreezePositionY;
+
+        // The dash moves the seagull itself. Left on, normal movement kept pushing it around at the same time and
+        // turned it to face the stick, so it slid along sideways or backwards
+        if (characterMovement != null)
+        {
+            characterMovement.controlMovement(false, false);
+            characterMovement.overrideRotation = true;
+        }
+        rb.linearVelocity = Vector3.zero;
 
         // Save current game state to check if it touched the ground or if teammate got it
         GameManager.GameState dashState = GameManager.Instance.gameState;
@@ -63,6 +78,7 @@ public class SeagullDefensive : BirdAbility
 
             //Direction toward the ball
             Vector3 direction = (landingPos - transform.position).normalized;
+            FaceDirection(direction);
 
             //Step distance based on dashSpeed and deltaTime
             float step = dashSpeed * Time.deltaTime;
@@ -125,13 +141,43 @@ public class SeagullDefensive : BirdAbility
         EndDash();
     }
 
-    // Puts back whatever constraints the seagull had before the dash
+    // Puts back whatever constraints the seagull had before the dash, and hands movement back to the player
     private void EndDash()
     {
         if (!isDashing) return;
         isDashing = false;
 
         if (rb != null) rb.constraints = constraintsBeforeDash;
+
+        if (characterMovement != null)
+        {
+            characterMovement.overrideRotation = false;
+            characterMovement.controlMovement(true, true);
+        }
+    }
+
+    private void FaceDirection(Vector3 direction)
+    {
+        direction.y = 0f;
+        if (characterMovement == null || direction.sqrMagnitude < 0.0001f) return;
+
+        Quaternion facing = Quaternion.LookRotation(direction);
+        if (characterMovement.rotationOffsetEuler != Vector3.zero)
+            facing *= Quaternion.Euler(characterMovement.rotationOffsetEuler);
+        characterMovement.targetRotation = facing;
+    }
+
+    // Where the seagull's root sits when it's standing on the court
+    private float GetStandingHeight()
+    {
+        Collider body = GetComponent<Collider>();
+        float rootAboveFeet = body != null ? transform.position.y - body.bounds.min.y : 0f;
+
+        // Layer 6 is the court
+        if (Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 50f, 1 << 6, QueryTriggerInteraction.Ignore))
+            return hit.point.y + rootAboveFeet;
+
+        return transform.position.y;
     }
 
     // If the dash is cut short (e.g. Phoenix turns the seagull into a chicken), the coroutine never gets to unfreeze

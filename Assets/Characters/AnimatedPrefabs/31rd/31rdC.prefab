@@ -322,7 +322,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 803925793
+  GlobalObjectIdHash: 2239148870
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -350,12 +350,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  maxGroundSpeed: 7
-  maxAirSpeed: 7
-  jumpForce: 7
+  maxGroundSpeed: 6
+  maxAirSpeed: 6
+  jumpForce: 6
   rotationSpeed: 10
+  walkAnimationSpeed: 5
   rotationOffsetEuler: {x: 0, y: 180, z: 0}
   animator: {fileID: 5464796723636082381}
+  groundAccelTime: 0.15
+  groundStopTime: 0.2
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -378,9 +389,10 @@ MonoBehaviour:
   onLeft: 0
   interactionRadius: 3
   animator: {fileID: 0}
-  spikeStat: 7
+  spikeStat: 5
   birdType: 16
   playerID: 0
+  practiceBall: {fileID: 0}
 --- !u!54 &3714397176902016978
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -5352,13 +5364,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 1
-  _cooldownTime: 20
+  _cooldownTime: 30
   mini31RDPrefab: {fileID: 3742114553603567174, guid: de4727e7f4360c245b2b88ef8cb97e0f, type: 3}
   spawnVFXPrefab: {fileID: 3499421978768982111, guid: 1ff8e1793b226d74fa57c201f581304c, type: 3}
   despawnVFXPrefab: {fileID: 3499421978768982111, guid: 1ff8e1793b226d74fa57c201f581304c, type: 3}
   miniScale: 0.2
   duration: 15
-  cooldownAfterDuration: 20
   miniGroundSpeed: 4
   miniJumpForce: 4
   miniStrength: 4
@@ -5375,7 +5386,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 0
-  _cooldownTime: 30
+  _cooldownTime: 40
   strikeRegionPrefab: {fileID: 3499421978768982111, guid: 2015e44a2977df245b970e6da843e38c, type: 3}
   hitmarkerVfxPrefab: {fileID: 3499421978768982111, guid: bf04170b1d8c70343857ba645b280f4a, type: 3}
   strikeDelay: 2
@@ -5549,6 +5560,10 @@ MonoBehaviour:
       NameHash: 499837732
       Synchronize: 1
       ParameterType: 9
+    - name: walkSpeed
+      NameHash: 1214965104
+      Synchronize: 1
+      ParameterType: 1
   AnimatorParametersExpanded: 0
 --- !u!114 &5786052406687364837
 MonoBehaviour:

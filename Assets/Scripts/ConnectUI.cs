@@ -182,6 +182,10 @@ public class ConnectUI : MonoBehaviour
             return;
         }
 
+        // For telling everyone when a player leaves (see NetworkSession.PlayerLeft)
+        manager.OnClientConnectedCallback += NetworkSession.OnClientConnected;
+        manager.OnClientDisconnectCallback += NetworkSession.OnClientDisconnected;
+
         NetworkSession.HostJoinCode = joinCode;
         NetworkSession.HostPublicMatchName = isPublic ? PublicLobby.CreateMatchName() : null;
 
@@ -254,6 +258,7 @@ public class ConnectUI : MonoBehaviour
 
         if (manager.StartClient())
         {
+            NetworkSession.ListenForNotices();
             ShowLobby();
         }
         else
@@ -448,6 +453,13 @@ public class ConnectUI : MonoBehaviour
         AddClickListener(hostPrivateButton, () => HostMatch(false));
         AddClickListener(joinCodeButton, () => JoinMatch(addressField.text.Trim()));
         addressField.text = PlayerPrefs.GetString(addressPrefsKey, string.Empty);
+
+        // Enter after typing a code joins with it. This also gets called when A or Enter starts the typing, which
+        // is before the field has the keyboard.
+        addressField.onSubmit.AddListener(text =>
+        {
+            if (addressField.isFocused) JoinMatch(text.Trim());
+        });
 
         matchRows.Clear();
         foreach (Transform child in panel)

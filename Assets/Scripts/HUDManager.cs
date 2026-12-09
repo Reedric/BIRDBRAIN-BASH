@@ -106,121 +106,7 @@ public class HUDManager : MonoBehaviour
     [SerializeField] private Texture blueTeamCardTexture;
     [SerializeField] private Texture pinkTeamCardTexture;
 
-    // Bird Inspector Fields
-
-    [Header("Penguin")]
-    [SerializeField] private string penguinDisplayName = "Penguin";
-    [SerializeField] private Texture penguinPlayerIcon;
-    [SerializeField] private Texture penguinOffensiveIcon;
-    [SerializeField] private Texture penguinDefensiveIcon;
-
-    [Header("Crow")]
-    [SerializeField] private string crowDisplayName = "Crow";
-    [SerializeField] private Texture crowPlayerIcon;
-    [SerializeField] private Texture crowOffensiveIcon;
-    [SerializeField] private Texture crowDefensiveIcon;
-
-    [Header("Scissortail")]
-    [SerializeField] private string scissortailDisplayName = "Scissortail";
-    [SerializeField] private Texture scissortailPlayerIcon;
-    [SerializeField] private Texture scissortailOffensiveIcon;
-    [SerializeField] private Texture scissortailDefensiveIcon;
-
-    [Header("Lovebird")]
-    [SerializeField] private string lovebirdDisplayName = "Lovebird";
-    [SerializeField] private Texture lovebirdPlayerIcon;
-    [SerializeField] private Texture lovebirdOffensiveIcon;
-    [SerializeField] private Texture lovebirdDefensiveIcon;
-
-    [Header("Dodo")]
-    [SerializeField] private string dodoDisplayName = "Dodo";
-    [SerializeField] private Texture dodoPlayerIcon;
-    [SerializeField] private Texture dodoOffensiveIcon;
-    [SerializeField] private Texture dodoDefensiveIcon;
-
-    [Header("Pelican")]
-    [SerializeField] private string pelicanDisplayName = "Pelican";
-    [SerializeField] private Texture pelicanPlayerIcon;
-    [SerializeField] private Texture pelicanOffensiveIcon;
-    [SerializeField] private Texture pelicanDefensiveIcon;
-
-    [Header("Seagull")]
-    [SerializeField] private string seagullDisplayName = "Seagull";
-    [SerializeField] private Texture seagullPlayerIcon;
-    [SerializeField] private Texture seagullOffensiveIcon;
-    [SerializeField] private Texture seagullDefensiveIcon;
-
-    [Header("Owl")]
-    [SerializeField] private string owlDisplayName = "Owl";
-    [SerializeField] private Texture owlPlayerIcon;
-    [SerializeField] private Texture owlOffensiveIcon;
-    [SerializeField] private Texture owlDefensiveIcon;
-
-    [Header("Pukeko")]
-    [SerializeField] private string pukekoDisplayName = "Pukeko";
-    [SerializeField] private Texture pukekoPlayerIcon;
-    [SerializeField] private Texture pukekoOffensiveIcon;
-    [SerializeField] private Texture pukekoDefensiveIcon;
-
-    [Header("Toucan")]
-    [SerializeField] private string toucanDisplayName = "Toucan";
-    [SerializeField] private Texture toucanPlayerIcon;
-    [SerializeField] private Texture toucanOffensiveIcon;
-    [SerializeField] private Texture toucanDefensiveIcon;
-
-    [Header("Kiwi")]
-    [SerializeField] private string kiwiDisplayName = "Kiwi";
-    [SerializeField] private Texture kiwiPlayerIcon;
-    [SerializeField] private Texture kiwiOffensiveIcon;
-    [SerializeField] private Texture kiwiDefensiveIcon;
-
-    [Header("Chicken")]
-    [SerializeField] private string chickenDisplayName = "Chicken";
-    [SerializeField] private Texture chickenPlayerIcon;
-    [SerializeField] private Texture chickenOffensiveIcon;
-    [SerializeField] private Texture chickenDefensiveIcon;
-
-    [Header("Ostrich")]
-    [SerializeField] private string ostrichDisplayName = "Ostrich";
-    [SerializeField] private Texture ostrichPlayerIcon;
-    [SerializeField] private Texture ostrichOffensiveIcon;
-    [SerializeField] private Texture ostrichDefensiveIcon;
-
-    [Header("Eagle")]
-    [SerializeField] private string eagleDisplayName = "Eagle";
-    [SerializeField] private Texture eaglePlayerIcon;
-    [SerializeField] private Texture eagleOffensiveIcon;
-    [SerializeField] private Texture eagleDefensiveIcon;
-
-    [Header("Macaw")]
-    [SerializeField] private string macawDisplayName = "Macaw";
-    [SerializeField] private Texture macawPlayerIcon;
-    [SerializeField] private Texture macawOffensiveIcon;
-    [SerializeField] private Texture macawDefensiveIcon;
-
-    [Header("Phoenix")]
-    [SerializeField] private string phoenixDisplayName = "Phoenix";
-    [SerializeField] private Texture phoenixPlayerIcon;
-    [SerializeField] private Texture phoenixOffensiveIcon;
-    [SerializeField] private Texture phoenixDefensiveIcon;
-
-    [Header("31RD")]
-    [SerializeField] private string robopigeonDisplayName = "31RD";
-    [SerializeField] private Texture robopigeonPlayerIcon;
-    [SerializeField] private Texture robopigeonOffensiveIcon;
-    [SerializeField] private Texture robopigeonDefensiveIcon;
-
-    [Header("Hummingbird")]
-    [SerializeField] private string hummingbirdDisplayName = "Hummingbird";
-    [SerializeField] private Texture hummingbirdPlayerIcon;
-    [SerializeField] private Texture hummingbirdOffensiveIcon;
-    [SerializeField] private Texture hummingbirdDefensiveIcon;
-
-    [Header("Shima Enaga")]
-    [SerializeField] private string shimaenagaDisplayName = "Shima Enaga";
-    [SerializeField] private Texture shimaenagaPlayerIcon;
-    [SerializeField] private Texture shimaenagaOffensiveIcon;
-    [SerializeField] private Texture shimaenagaDefensiveIcon;
+    // Bird names and icons come from each bird's BirdData (see BirdDatabase)
 
 
     private static HUDManager instance;
@@ -295,7 +181,7 @@ public class HUDManager : MonoBehaviour
     {
         if (playerIndex < 0 || playerIndex >= playerNames.Length) return;
 
-        playerNames[playerIndex] = playerName;
+        playerNames[playerIndex] = PlayerNames.Shorten(playerName);
         ApplyPlayerName(playerIndex);
     }
 
@@ -629,28 +515,17 @@ public class HUDManager : MonoBehaviour
 
     private BirdHUDData GetBirdHUDData(BirdType bird)
     {
-        return bird switch
+        BirdData data = BirdDatabase.Get(bird);
+        if (data == null) return null;
+
+        return new BirdHUDData
         {
-            BirdType.PENGUIN     => new BirdHUDData { displayName = penguinDisplayName,     playerIcon = penguinPlayerIcon,     offensiveIcon = penguinOffensiveIcon,     defensiveIcon = penguinDefensiveIcon,     showOffensiveArmedIcon = true },
-            BirdType.CROW        => new BirdHUDData { displayName = crowDisplayName,        playerIcon = crowPlayerIcon,        offensiveIcon = crowOffensiveIcon,        defensiveIcon = crowDefensiveIcon },
-            BirdType.SCISSORTAIL => new BirdHUDData { displayName = scissortailDisplayName, playerIcon = scissortailPlayerIcon, offensiveIcon = scissortailOffensiveIcon, defensiveIcon = scissortailDefensiveIcon },
-            BirdType.LOVEBIRD    => new BirdHUDData { displayName = lovebirdDisplayName,    playerIcon = lovebirdPlayerIcon,    offensiveIcon = lovebirdOffensiveIcon,    defensiveIcon = lovebirdDefensiveIcon },
-            BirdType.DODO        => new BirdHUDData { displayName = dodoDisplayName,        playerIcon = dodoPlayerIcon,        offensiveIcon = dodoOffensiveIcon,        defensiveIcon = dodoDefensiveIcon },
-            BirdType.PELICAN     => new BirdHUDData { displayName = pelicanDisplayName,     playerIcon = pelicanPlayerIcon,     offensiveIcon = pelicanOffensiveIcon,     defensiveIcon = pelicanDefensiveIcon },
-            BirdType.SEAGULL     => new BirdHUDData { displayName = seagullDisplayName,     playerIcon = seagullPlayerIcon,     offensiveIcon = seagullOffensiveIcon,     defensiveIcon = seagullDefensiveIcon },
-            BirdType.OWL         => new BirdHUDData { displayName = owlDisplayName,         playerIcon = owlPlayerIcon,         offensiveIcon = owlOffensiveIcon,         defensiveIcon = owlDefensiveIcon },
-            BirdType.PUKEKO      => new BirdHUDData { displayName = pukekoDisplayName,      playerIcon = pukekoPlayerIcon,      offensiveIcon = pukekoOffensiveIcon,      defensiveIcon = pukekoDefensiveIcon },
-            BirdType.TOUCAN      => new BirdHUDData { displayName = toucanDisplayName,      playerIcon = toucanPlayerIcon,      offensiveIcon = toucanOffensiveIcon,      defensiveIcon = toucanDefensiveIcon,     showOffensiveArmedIcon = true },
-            BirdType.KIWI        => new BirdHUDData { displayName = kiwiDisplayName,        playerIcon = kiwiPlayerIcon,        offensiveIcon = kiwiOffensiveIcon,        defensiveIcon = kiwiDefensiveIcon },
-            BirdType.CHICKEN     => new BirdHUDData { displayName = chickenDisplayName,     playerIcon = chickenPlayerIcon,     offensiveIcon = chickenOffensiveIcon,     defensiveIcon = chickenDefensiveIcon },
-            BirdType.OSTRICH     => new BirdHUDData { displayName = ostrichDisplayName,     playerIcon = ostrichPlayerIcon,     offensiveIcon = ostrichOffensiveIcon,     defensiveIcon = ostrichDefensiveIcon },
-            BirdType.EAGLE       => new BirdHUDData { displayName = eagleDisplayName,       playerIcon = eaglePlayerIcon,       offensiveIcon = eagleOffensiveIcon,       defensiveIcon = eagleDefensiveIcon },
-            BirdType.MACAW       => new BirdHUDData { displayName = macawDisplayName,       playerIcon = macawPlayerIcon,       offensiveIcon = macawOffensiveIcon,       defensiveIcon = macawDefensiveIcon },
-            BirdType.PHOENIX     => new BirdHUDData { displayName = phoenixDisplayName,     playerIcon = phoenixPlayerIcon,     offensiveIcon = phoenixOffensiveIcon,     defensiveIcon = phoenixDefensiveIcon,     showOffensiveArmedIcon = true },
-            BirdType.ROBOPIGEON  => new BirdHUDData { displayName = robopigeonDisplayName,  playerIcon = robopigeonPlayerIcon,  offensiveIcon = robopigeonOffensiveIcon,  defensiveIcon = robopigeonDefensiveIcon },
-            BirdType.HUMMINGBIRD => new BirdHUDData { displayName = hummingbirdDisplayName, playerIcon = hummingbirdPlayerIcon, offensiveIcon = hummingbirdOffensiveIcon, defensiveIcon = hummingbirdDefensiveIcon },
-            BirdType.SHIMAENAGA  => new BirdHUDData { displayName = shimaenagaDisplayName,  playerIcon = shimaenagaPlayerIcon,  offensiveIcon = shimaenagaOffensiveIcon,  defensiveIcon = shimaenagaDefensiveIcon },
-            _                    => null
+            displayName = data.birdName,
+            playerIcon = data.icon,
+            offensiveIcon = data.offensive.icon,
+            defensiveIcon = data.defensive.icon,
+            // These offensives arm first and go off on the next spike
+            showOffensiveArmedIcon = bird == BirdType.PENGUIN || bird == BirdType.TOUCAN || bird == BirdType.PHOENIX
         };
     }
 }

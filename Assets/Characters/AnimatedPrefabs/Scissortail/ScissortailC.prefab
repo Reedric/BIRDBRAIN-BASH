@@ -1415,7 +1415,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 3808722013
+  GlobalObjectIdHash: 2421476430
   InScenePlacedSourceGlobalObjectIdHash: 2421476430
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -1446,9 +1446,10 @@ MonoBehaviour:
   onLeft: 0
   interactionRadius: 3
   animator: {fileID: 597343534075245412}
-  spikeStat: 4
+  spikeStat: 3
   birdType: 2
   playerID: 0
+  practiceBall: {fileID: 0}
 --- !u!95 &597343534075245412
 Animator:
   serializedVersion: 7
@@ -1484,12 +1485,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  maxGroundSpeed: 7
+  maxGroundSpeed: 6
   maxAirSpeed: 6
-  jumpForce: 6
+  jumpForce: 8
   rotationSpeed: 10
+  walkAnimationSpeed: 5
   rotationOffsetEuler: {x: 0, y: 180, z: 0}
   animator: {fileID: 597343534075245412}
+  groundAccelTime: 0.15
+  groundStopTime: 0.2
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -6397,7 +6409,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 0
-  _cooldownTime: 8
+  _cooldownTime: 12
 --- !u!114 &2836641383910028643
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6539,6 +6551,10 @@ MonoBehaviour:
       NameHash: 1121630246
       Synchronize: 1
       ParameterType: 9
+    - name: walkSpeed
+      NameHash: 1214965104
+      Synchronize: 1
+      ParameterType: 1
   AnimatorParametersExpanded: 0
 --- !u!114 &4210272469511390338
 MonoBehaviour:

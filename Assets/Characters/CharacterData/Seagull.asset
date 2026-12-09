@@ -12,16 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9d5e324aebf6c04b82581d8efbd45af, type: 3}
   m_Name: Seagull
   m_EditorClassIdentifier: 
+  birdType: 6
   birdName: Seagull
   icon: {fileID: 2800000, guid: e7f110f2ad539324ba3a3d888a784d94, type: 3}
   description: This bird loves to play in the waves, hang out with other seagulls,
     and together they love yoinking food out of people's grasps.
-  offensiveAbility: Hahaa! - Laughs at you after missing the ball for a debuff for
-    enemies at the start of the next round (20s cooldown)
-  offensiveIcon: {fileID: 2800000, guid: a86672c1914fdf943a09b9ab431411ab, type: 3}
-  defensiveAbility: "Mine, mine, mine! - They\u2019ll dash to the ball and make the
-    ball impossible to miss, pushing teammates out of the way (15s cooldown)"
-  defensiveIcon: {fileID: 2800000, guid: c871bafb94ae84f419b0a3e4d1ce5e15, type: 3}
+  playerPrefab: {fileID: 3384672889945442333, guid: 743480ac552f9484eb2e3785286b8281, type: 3}
+  aiPrefab: {fileID: 495370245556050027, guid: 3f7449f589a7f9741a7114ac6f5b616d, type: 3}
   groundSpeed: 6
-  jumpForce: 5
+  airSpeed: 5
+  jumpForce: 6
   strength: 5
+  walkAnimationSpeed: 5
+  offensive:
+    name: "Hahaa!"
+    description: "Laughs at you after missing the ball, giving enemies a -{debuffAmount} stat debuff for {debuffLength}s at the start of the next round ({cooldown}s cooldown)"
+    icon: {fileID: 2800000, guid: a86672c1914fdf943a09b9ab431411ab, type: 3}
+    cooldown: 20
+    values:
+    - field: debuffAmount
+      value: 2
+    - field: debuffLength
+      value: 5
+  defensive:
+    name: "Mine, mine, mine!"
+    description: "They’ll dash to the ball and make the ball impossible to miss, pushing teammates out of the way ({cooldown}s cooldown)"
+    icon: {fileID: 2800000, guid: c871bafb94ae84f419b0a3e4d1ce5e15, type: 3}
+    cooldown: 20
+    values: []

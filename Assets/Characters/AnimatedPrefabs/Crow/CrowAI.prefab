@@ -5094,10 +5094,12 @@ MonoBehaviour:
   playerID: -1
   interactionRadius: 2
   animator: {fileID: 0}
-  maxGroundSpeed: 5
-  maxAirSpeed: 5
-  jumpForce: 5
+  maxGroundSpeed: 6
+  maxAirSpeed: 6
+  jumpForce: 6
   rotationSpeed: 10
+  walkAnimationSpeed: 5
+  groundStopTime: 0.2
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
   rotationOffsetEuler: {x: 0, y: 0, z: 0}
@@ -5123,7 +5125,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 666902547
+  GlobalObjectIdHash: 1302715499
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -5287,6 +5289,10 @@ MonoBehaviour:
       NameHash: -143450222
       Synchronize: 1
       ParameterType: 9
+    - name: walkSpeed
+      NameHash: 1214965104
+      Synchronize: 1
+      ParameterType: 1
   AnimatorParametersExpanded: 0
 --- !u!114 &3418790484577924408
 MonoBehaviour:

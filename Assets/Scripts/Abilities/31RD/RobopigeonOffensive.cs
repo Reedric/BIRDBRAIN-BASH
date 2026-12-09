@@ -23,7 +23,6 @@ public class RobopigeonOffensive : BirdAbility
 	{
 		ballInteract = GetComponent<BallInteract>();
 		AbilitySlot = AbilitySlot.Offensive;
-		_cooldownTime = 40f;
 	}
 
 	protected override bool Activate()

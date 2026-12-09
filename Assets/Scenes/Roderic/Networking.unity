@@ -170,6 +170,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   masterSpeed: 1
+  useUnscaledTime: 0
   verticalEnabled: 0
   verticalAmplitude: 20
   verticalSpeed: 1
@@ -1439,6 +1440,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   masterSpeed: 1
+  useUnscaledTime: 0
   verticalEnabled: 0
   verticalAmplitude: 20
   verticalSpeed: 1

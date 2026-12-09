@@ -1,7 +1,8 @@
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
-public class BallManager : NetworkBehaviour
+public class BallManager : NetworkBehaviour, IRallyBall
 {
     private Vector3 goingToLocal; // Where the ball is going to (local multiplayer)
     private NetworkVariable<Vector3> goingToNet = new(); // Where the ball is going to (online multplayer)
@@ -62,6 +63,9 @@ public class BallManager : NetworkBehaviour
             return;
         }
         instance = this;
+
+        // The drop line and floor ring that help players judge where the ball is (see BallVisibilitySettings)
+        if (!TryGetComponent(out BallVisibilityAids _)) gameObject.AddComponent<BallVisibilityAids>();
     }
 
 
@@ -87,13 +91,83 @@ public class BallManager : NetworkBehaviour
             rb.angularVelocity = Vector3.zero;
         }
 
+        UpdatePassThroughBirds();
         CheckForStuckBall();
+        velocityBeforeStep = rb.linearVelocity;
+    }
+
+    // A ball sent over by the other team (a serve, spike or block) goes through the birds it's coming at. If it
+    // bounced off them, a bird standing at the net could knock spikes back over without pressing block.
+    // They still have to bump or block it like normal.
+    private readonly List<Collider> passThroughColliders = new();
+    private readonly Collider[] nearbyColliders = new Collider[32];
+    private Collider ballCollider;
+    private Vector3 velocityBeforeStep;
+
+    private void UpdatePassThroughBirds()
+    {
+        if (ballCollider == null && !TryGetComponent(out ballCollider)) return;
+
+        // Collide with a bird again once the ball isn't coming at it anymore (they bumped it, the point ended...),
+        // but only after it's clear of the bird, or the physics would shove it out
+        for (int i = passThroughColliders.Count - 1; i >= 0; i--)
+        {
+            Collider other = passThroughColliders[i];
+            if (other != null && (ShouldPassThrough(other) || other.bounds.Intersects(ballCollider.bounds))) continue;
+
+            if (other != null) Physics.IgnoreCollision(ballCollider, other, false);
+            passThroughColliders.RemoveAt(i);
+        }
+
+        // Look a little ahead of the ball, so it doesn't touch a bird before it's been told to ignore it
+        float reach = ballCollider.bounds.extents.x + rb.linearVelocity.magnitude * Time.fixedDeltaTime * 2f + 0.5f;
+        int count = Physics.OverlapSphereNonAlloc(rb.position, reach, nearbyColliders, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+            StartPassingThrough(nearbyColliders[i]);
+    }
+
+    private bool StartPassingThrough(Collider other)
+    {
+        if (other == null || other == ballCollider || passThroughColliders.Contains(other) || !ShouldPassThrough(other))
+            return false;
+
+        Physics.IgnoreCollision(ballCollider, other, true);
+        passThroughColliders.Add(other);
+        return true;
+    }
+
+    private bool ShouldPassThrough(Collider other)
+    {
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null) return false;
+
+        GameManager.GameState state = gameManager.gameState;
+        if (state != GameManager.GameState.Served
+            && state != GameManager.GameState.Spiked
+            && state != GameManager.GameState.Blocked)
+            return false;
+
+        GameObject bird = BirdLookup.FindBird(other.gameObject);
+        if (bird == null || !ScoreManager.TryGetSide(bird, out bool birdOnLeft) || birdOnLeft == gameManager.leftAttack)
+            return false;
+
+        // Pukeko's dash blocks by running into the ball
+        if (bird.TryGetComponent(out PukekoDefensive pukeko) && pukeko.IsDashing) return false;
+
+        return true;
     }
 
     // Calls whenever the character collides with another collider or rigidbody
     void OnCollisionEnter(Collision other)
     {
         if (!NetworkSession.HasAuthority) return;
+
+        // Missed by the look-ahead (a bird moving fast into the ball): undo the bounce and let it carry on through
+        if (ballCollider != null && StartPassingThrough(other.collider))
+        {
+            rb.linearVelocity = velocityBeforeStep;
+            return;
+        }
 
         onBallCollision?.Invoke(other);
         // Activate gravity it's not already activated and the game state is NOT serving
@@ -111,7 +185,6 @@ public class BallManager : NetworkBehaviour
         GameObject bird = BirdLookup.FindBird(other.collider != null ? other.collider.gameObject : other.gameObject);
         if (bird != null)
         {
-            HandleBodyTouch(bird);
             ScoreManager.Instance.lastPhysicalTouch = bird;
         }
 
@@ -121,31 +194,6 @@ public class BallManager : NetworkBehaviour
             unblockableOwner = null;
             // Debug.Log("BallManager: cleared unblockable spike owner after collision.");
         }
-    }
-
-    // The ball came over from the other team and bounced off a bird without it pressing anything, like a bird
-    // jumping at the net in the way of a spike. If that changed nothing, the ball would stay "spiked" by the other
-    // team, who aren't allowed to play their own spike, so if it bounced back to them they couldn't touch it and
-    // couldn't win the point. Counting it as a touch by the bird's team (the same as a block touch) means whoever
-    // the ball ends up with can play it, and if it lands, the point goes to the right side.
-    private void HandleBodyTouch(GameObject bird)
-    {
-        GameManager gameManager = GameManager.Instance;
-        if (gameManager == null || !GameManager.PointInProgress()) return;
-
-        GameManager.GameState state = gameManager.gameState;
-        if (state != GameManager.GameState.Served
-            && state != GameManager.GameState.Spiked
-            && state != GameManager.GameState.Blocked)
-            return;
-
-        // A bird on the team that sent the ball over (e.g. the server, right as it serves) didn't stop anything
-        if (!ScoreManager.TryGetSide(bird, out bool birdOnLeft) || birdOnLeft == gameManager.leftAttack) return;
-
-        gameManager.gameState = GameManager.GameState.Blocked;
-        gameManager.leftAttack = birdOnLeft;
-        // lastHit is left alone, so the bird that got hit can still bump the ball (out balls go by lastPhysicalTouch)
-        goingTo = transform.position;
     }
 
     // Safety net so a point always finishes. If the ball stops somewhere that isn't the court (balanced on a bird,

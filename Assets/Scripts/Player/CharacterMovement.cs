@@ -5,11 +5,15 @@ using Unity.Netcode;
 
 public class CharacterMovement : NetworkBehaviour
 {
+    // In a match these are replaced by the bird's BirdData (Characters/CharacterData), so change them there.
+    // BIRDBRAIN > Sync Bird Data To Prefabs copies them here too
     [Header("Character Attributes")]
     public float maxGroundSpeed = 1.0f; // Max speed that the character can move on the ground
     public float maxAirSpeed = 1.0f; // Max speed that the character can move in the air
     public float jumpForce = 1.0f; // Force the character uses to jump
     public float rotationSpeed = 10.0f; // How fast the character rotates to face movement direction
+    [Tooltip("The movement speed the walk animation is drawn for. Set from the BirdData in a match.")]
+    public float walkAnimationSpeed = 5f;
 
     [Tooltip("Euler offset applied to facing rotation. Use this if the model's forward axis isn't aligned with world +Z.")]
     public Vector3 rotationOffsetEuler = Vector3.zero; // local rotation adjustment for the prefab
@@ -22,9 +26,9 @@ public class CharacterMovement : NetworkBehaviour
     // (a hummingbird and a dodo both take groundAccelTime to get going, they just end up at different speeds).
     [Header("Movement Feel")]
     [Tooltip("Seconds to go from standing still to full speed on the ground. Lower is snappier, higher is floatier.")]
-    [SerializeField] private float groundAccelTime = 0.12f;
-    [Tooltip("Seconds to go from full speed to a stop on the ground after letting go. Lower means less sliding.")]
-    [SerializeField] private float groundStopTime = 0.1f;
+    [SerializeField] private float groundAccelTime = 0.15f;
+    [Tooltip("Seconds to go from full speed to a stop on the ground after letting go. Lower means less sliding. A little slide keeps stops from feeling like hitting a wall.")]
+    [SerializeField] private float groundStopTime = 0.2f;
     [Tooltip("Seconds to reach full speed in the air.")]
     [SerializeField] private float airAccelTime = 0.3f;
     [Tooltip("Seconds to stop in the air after letting go. Kept long so jumps carry their momentum.")]
@@ -48,6 +52,7 @@ public class CharacterMovement : NetworkBehaviour
 
     private PlayerInput playerInput; // Input of the player for local multiplayer functionality
     private bool networkedJumpHeld; // If the player is holding jump, set by the input RPC for online multiplayer
+    private bool waitForJumpRelease; // Set when a local match resumes, until jump is let go of
     private bool inputInverted; // If this player's online movement input is flipped
     private Rigidbody rb; // Rigid body of the character
     public bool grounded = false; // If the character is touching the ground
@@ -96,6 +101,15 @@ public class CharacterMovement : NetworkBehaviour
 
     // Stat changes from abilities (see BirdStats). The stats are always worked out from the ones the bird spawned with.
     private readonly StatModifierStack statModifiers = new StatModifierStack();
+
+    // The bird's own stats, from its BirdData when it spawns (see BirdData.ApplyTo)
+    public void SetBaseStats(float groundSpeed, float airSpeed, float jump)
+    {
+        baseMaxGroundSpeed = groundSpeed;
+        baseMaxAirSpeed = airSpeed;
+        baseJumpForce = jump;
+        ApplyStatModifiers();
+    }
 
     public void SetStatModifier(object key, StatModifier modifier)
     {
@@ -172,6 +186,8 @@ public class CharacterMovement : NetworkBehaviour
         if (GameManager.Instance == null) return;
 
         Move();
+
+        if (waitForJumpRelease && !RawJumpHeld) waitForJumpRelease = false;
 
         // Check if jump is being held, from this machine's input or from the input RPC
         if (JumpHeld)
@@ -433,6 +449,7 @@ public class CharacterMovement : NetworkBehaviour
         if (animator != null)
         {
             animator.SetBool("isWalking", isWalking);
+            BirdAnimation.SetWalkSpeed(animator, planarSpeed, walkAnimationSpeed);
         }
 
         // Make sure the character cannot cross the net.
@@ -460,9 +477,15 @@ public class CharacterMovement : NetworkBehaviour
 
     // Whether jump is being held. Abilities should use this instead of reading PlayerInput,
     // since online input arrives through PlayerNetworkController.
-    public bool JumpHeld => GameManager.Instance.isLocal
+    public bool JumpHeld => !waitForJumpRelease && RawJumpHeld;
+
+    private bool RawJumpHeld => GameManager.Instance.isLocal
         ? playerInput != null && playerInput.actions["Jump"].IsPressed()
         : networkedJumpHeld;
+
+    // For when the game resumes from the pause menu. The press of A or Space that picked Resume would otherwise also
+    // make the bird jump, so jump is ignored until it's let go of.
+    public void WaitForJumpRelease() => waitForJumpRelease = true;
 
     // Setter for holding jump from the PlayerNetworkController component.
     public void SetJumpHeld(bool held)

@@ -7781,7 +7781,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 4279564342
+  GlobalObjectIdHash: 1155889307
   InScenePlacedSourceGlobalObjectIdHash: 1155889307
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -7809,12 +7809,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  maxGroundSpeed: 3
+  maxGroundSpeed: 4
   maxAirSpeed: 4
-  jumpForce: 4
+  jumpForce: 5
   rotationSpeed: 10
+  walkAnimationSpeed: 5
   rotationOffsetEuler: {x: 0, y: 0, z: 0}
   animator: {fileID: 8027817181727711834}
+  groundAccelTime: 0.15
+  groundStopTime: 0.2
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -7840,6 +7851,7 @@ MonoBehaviour:
   spikeStat: 8
   birdType: 9
   playerID: 0
+  practiceBall: {fileID: 0}
 --- !u!114 &4336799827627786668
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7869,7 +7881,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 0
-  _cooldownTime: 20
+  _cooldownTime: 15
 --- !u!114 &6188390117574024430
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7975,21 +7987,21 @@ MonoBehaviour:
     Layer: 0
     OriginatingState: 2081823275
     DestinationState: -1036680761
-    TransitionDuration: 0.5980584
+    TransitionDuration: 0.15
     TriggerNameHash: -1036680761
     TransitionIndex: 1
   - IsCrossFadeExit: 0
     Layer: 0
     OriginatingState: 2081823275
     DestinationState: -564567236
-    TransitionDuration: 0.4787442
+    TransitionDuration: 0.15
     TriggerNameHash: -564567236
     TransitionIndex: 2
   - IsCrossFadeExit: 0
     Layer: 0
     OriginatingState: 2081823275
     DestinationState: 779695502
-    TransitionDuration: 0.45610172
+    TransitionDuration: 0.15
     TriggerNameHash: 779695502
     TransitionIndex: 3
   - IsCrossFadeExit: 0
@@ -8003,21 +8015,21 @@ MonoBehaviour:
     Layer: 0
     OriginatingState: 765711723
     DestinationState: -1036680761
-    TransitionDuration: 0.5000756
+    TransitionDuration: 0.15
     TriggerNameHash: -1036680761
     TransitionIndex: 1
   - IsCrossFadeExit: 0
     Layer: 0
     OriginatingState: 765711723
     DestinationState: -564567236
-    TransitionDuration: 0.35005045
+    TransitionDuration: 0.15
     TriggerNameHash: -564567236
     TransitionIndex: 2
   - IsCrossFadeExit: 0
     Layer: 0
     OriginatingState: 765711723
     DestinationState: 779695502
-    TransitionDuration: 0.80975777
+    TransitionDuration: 0.15
     TriggerNameHash: 779695502
     TransitionIndex: 3
   - IsCrossFadeExit: 0
@@ -8053,6 +8065,10 @@ MonoBehaviour:
       NameHash: -143450222
       Synchronize: 1
       ParameterType: 9
+    - name: walkSpeed
+      NameHash: 1214965104
+      Synchronize: 1
+      ParameterType: 1
   AnimatorParametersExpanded: 0
 --- !u!114 &8824012343048914319
 MonoBehaviour:

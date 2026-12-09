@@ -12,17 +12,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9d5e324aebf6c04b82581d8efbd45af, type: 3}
   m_Name: Pelican
   m_EditorClassIdentifier: 
+  birdType: 5
   birdName: Pelican
   icon: {fileID: 2800000, guid: 41edfa0e8eaad8644b94c257446a6f1a, type: 3}
   description: They spend their day flying over the waters and eating anything they
     come by. Anything. Maybe even a ball.
-  offensiveAbility: Slip Fish - Spit a fish into the opponent's court (wherever the
-    bird is facing) and watch them slip (fish will disappear after 15s) (15s cooldown
-    after fish disappears)
-  offensiveIcon: {fileID: 2800000, guid: da09d7320fe60b745aa31b10a272f69f, type: 3}
-  defensiveAbility: Eat the Ball! - Holds the ball in its mouth for a few seconds
-    to reposition before serving (20s cooldown, starts after ball is released)
-  defensiveIcon: {fileID: 2800000, guid: 2a871e963ea8b254db1af12c5dc15b3d, type: 3}
-  groundSpeed: 4
-  jumpForce: 3
+  playerPrefab: {fileID: 6998144753495222642, guid: cfd24999e11904b47b4de1f28213bf4d, type: 3}
+  aiPrefab: {fileID: 5796189094087152554, guid: 1aadea1a1603bab47a2d8d6cc2f3117e, type: 3}
+  groundSpeed: 5
+  airSpeed: 4
+  jumpForce: 5
   strength: 7
+  walkAnimationSpeed: 5
+  offensive:
+    name: "Slip Fish"
+    description: "Spit a fish into the opponent's court (wherever the bird is facing) and watch them slip (fish will disappear after {fishLifetime}s) ({cooldown}s cooldown after fish disappears)"
+    icon: {fileID: 2800000, guid: da09d7320fe60b745aa31b10a272f69f, type: 3}
+    cooldown: 20
+    values:
+    - field: fishLifetime
+      value: 15
+  defensive:
+    name: "Eat the Ball!"
+    description: "Holds the ball in its mouth for up to {holdLength}s to reposition before serving ({cooldown}s cooldown, starts after ball is released)"
+    icon: {fileID: 2800000, guid: 2a871e963ea8b254db1af12c5dc15b3d, type: 3}
+    cooldown: 20
+    values:
+    - field: holdLength
+      value: 2

@@ -829,7 +829,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 3188213457
+  GlobalObjectIdHash: 1753622248
   InScenePlacedSourceGlobalObjectIdHash: 1753622248
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -858,11 +858,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
   maxGroundSpeed: 6
-  maxAirSpeed: 3
-  jumpForce: 5
+  maxAirSpeed: 5
+  jumpForce: 7
   rotationSpeed: 10
+  walkAnimationSpeed: 5
   rotationOffsetEuler: {x: 0, y: 0, z: 0}
   animator: {fileID: 0}
+  groundAccelTime: 0.15
+  groundStopTime: 0.2
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -5767,9 +5778,10 @@ MonoBehaviour:
   onLeft: 0
   interactionRadius: 2.5
   animator: {fileID: 2991937235899504965}
-  spikeStat: 3
+  spikeStat: 4
   birdType: 10
   playerID: 0
+  practiceBall: {fileID: 0}
 --- !u!114 &6816542919663592526
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5836,7 +5848,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 0
-  _cooldownTime: 40
+  _cooldownTime: 28
   silenceDuration: 3
   pushBackForce: 2
   squawkParticlesPrefab: {fileID: 4245388119993889209, guid: e5db778e55249f14fbdcaadeba270ffb, type: 3}
@@ -6003,6 +6015,10 @@ MonoBehaviour:
       NameHash: 1121630246
       Synchronize: 1
       ParameterType: 9
+    - name: walkSpeed
+      NameHash: 1214965104
+      Synchronize: 1
+      ParameterType: 1
   AnimatorParametersExpanded: 0
 --- !u!114 &4808620296737780093
 MonoBehaviour:

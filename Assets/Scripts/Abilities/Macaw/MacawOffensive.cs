@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 public class MacawOffensive : BirdAbility
 {
     [SerializeField] private GameObject flipVfxPrefab;
-    private const float FlipDuration = 10f;
+    [SerializeField] private float flipDuration = 10f; // How long the controls stay flipped
 
     private List<PlayerInput> opponentControls = new();
     private readonly List<GameObject> activeVfx = new();
@@ -44,7 +44,7 @@ public class MacawOffensive : BirdAbility
         SpawnFlipVfx();
 
         float elapsed = 0f;
-        while (elapsed < FlipDuration && GameManager.PointInProgress())
+        while (elapsed < flipDuration && GameManager.PointInProgress())
         {
             elapsed += Time.deltaTime;
             yield return null;

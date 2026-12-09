@@ -5226,9 +5226,11 @@ MonoBehaviour:
   interactionRadius: 2.5
   animator: {fileID: 0}
   maxGroundSpeed: 6
-  maxAirSpeed: 3
-  jumpForce: 5
+  maxAirSpeed: 5
+  jumpForce: 6
   rotationSpeed: 10
+  walkAnimationSpeed: 5
+  groundStopTime: 0.2
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
   rotationOffsetEuler: {x: 0, y: 0, z: 0}
@@ -5254,7 +5256,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 2071265425
+  GlobalObjectIdHash: 2552710298
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -5357,14 +5359,14 @@ MonoBehaviour:
     Layer: 0
     OriginatingState: 2081823275
     DestinationState: -481006462
-    TransitionDuration: 0.61174047
+    TransitionDuration: 0.2
     TriggerNameHash: -1126867370
     TransitionIndex: 4
   - IsCrossFadeExit: 0
     Layer: 0
     OriginatingState: 2081823275
     DestinationState: -833018700
-    TransitionDuration: 0.3544436
+    TransitionDuration: 0.2
     TriggerNameHash: -143450222
     TransitionIndex: 5
   - IsCrossFadeExit: 0
@@ -5399,14 +5401,14 @@ MonoBehaviour:
     Layer: 0
     OriginatingState: 765711723
     DestinationState: -833018700
-    TransitionDuration: 0.49631158
+    TransitionDuration: 0.2
     TriggerNameHash: -143450222
     TransitionIndex: 4
   - IsCrossFadeExit: 0
     Layer: 0
     OriginatingState: 765711723
     DestinationState: -481006462
-    TransitionDuration: 0.5374479
+    TransitionDuration: 0.2
     TriggerNameHash: -1126867370
     TransitionIndex: 5
   - IsCrossFadeExit: 0
@@ -5446,6 +5448,10 @@ MonoBehaviour:
       NameHash: 1121630246
       Synchronize: 1
       ParameterType: 9
+    - name: walkSpeed
+      NameHash: 1214965104
+      Synchronize: 1
+      ParameterType: 1
   AnimatorParametersExpanded: 0
 --- !u!114 &8841450206167751810
 MonoBehaviour:

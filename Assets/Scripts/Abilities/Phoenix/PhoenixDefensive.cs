@@ -14,15 +14,11 @@ public class PhoenixDefensive : BirdAbility
     [Header("Revive Effects")]
     public GameObject ashesEffect; // "rising from the ashes" VFX prefab played at the revive spot
 
-    private bool _onLeft;
+    // Read each time, in case the side is set after Start
+    private bool _onLeft => GetComponent<BallInteract>().onLeft;
 
     // (No Update ticking the cooldown here. BirdAbilityController already ticks every ability, so ticking it here too
     // would take it off cooldown twice as fast as the HUD shows.)
-
-    void Start()
-    {
-        _onLeft = GetComponent<BallInteract>().onLeft;
-    }
 
     void OnEnable()
     {
@@ -115,6 +111,24 @@ public class PhoenixDefensive : BirdAbility
 
         Vector3 bounceDirection = Vector3.up * reviveUpwardForce + reviveHorizontalNudge;
         actualBallRb.AddForce(bounceDirection, ForceMode.VelocityChange);
+
+        // The revive counts as a dig for Phoenix's team. Before, the ball stayed "spiked" or "served" by the other
+        // team, so it had to be bumped first and pressing spike did nothing. Now either bird can set or spike it.
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager != null)
+        {
+            gameManager.gameState = GameManager.GameState.Bumped;
+            gameManager.leftAttack = _onLeft;
+            gameManager.lastHit = null;
+        }
+        if (BallManager.Instance != null)
+        {
+            BallManager.Instance.goingTo = revivePosition;
+            BallManager.Instance.offCourse = false;
+            BallManager.Instance.unblockableOwner = null;
+        }
+        // If it goes out from here, it's on Phoenix's team
+        if (ScoreManager.Instance != null) ScoreManager.Instance.lastPhysicalTouch = gameObject;
 
         StartCooldown(_cooldownTime);
         HUDManager.Instance.TriggerDefensiveCooldown(playerID, _cooldownTime);

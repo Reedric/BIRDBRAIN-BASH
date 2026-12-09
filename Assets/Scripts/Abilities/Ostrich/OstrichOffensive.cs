@@ -7,7 +7,6 @@ public class OstrichOffensive : BirdAbility
     [Header("Ostrich Offensive Settings")]
     [SerializeField] private float baseDuration = 30f;
     [SerializeField] private float durationExtensionOnTeamScore = 15f;
-    [SerializeField] private float cooldownAfterDuration = 30f;
     [SerializeField] private float maxSpikePower = 10f;
 
     private BallInteract ballInteract;
@@ -18,8 +17,9 @@ public class OstrichOffensive : BirdAbility
     private void Awake()
     {
         ballInteract = GetComponent<BallInteract>();
-        _cooldownTime = 0f; // Delay the cooldown until after the active duration ends.
+        _delayCooldownStart = true; // The cooldown starts once the rage wears off
     }
+
 
     private void OnEnable()
     {
@@ -130,22 +130,8 @@ public class OstrichOffensive : BirdAbility
             BuffsDebuffs.Instance.ReleaseEffect(gameObject, BuffsDebuffs.EffectType.Buff);
         }
 
-        if (ballInteract != null)
-        {
-            int playerID = ballInteract.playerID;
-            if (playerID >= 0 && HUDManager.Instance != null)
-            {
-                StartCooldown(cooldownAfterDuration);
-                HUDManager.Instance.TriggerOffensiveCooldown(playerID, cooldownAfterDuration);
-            }
-            else
-            {
-                StartCooldown(cooldownAfterDuration);
-            }
-        }
-        else
-        {
-            StartCooldown(cooldownAfterDuration);
-        }
+        BeginCooldown();
+        if (ballInteract != null && ballInteract.playerID >= 0 && HUDManager.Instance != null)
+            HUDManager.Instance.TriggerOffensiveCooldown(ballInteract.playerID, _cooldownTime);
     }
 }

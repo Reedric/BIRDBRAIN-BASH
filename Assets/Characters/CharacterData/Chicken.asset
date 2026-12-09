@@ -12,16 +12,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b9d5e324aebf6c04b82581d8efbd45af, type: 3}
   m_Name: Chicken
   m_EditorClassIdentifier: 
+  birdType: 12
   birdName: Chicken
   icon: {fileID: 2800000, guid: d62dbaeaa8cc0e4459786c4c17f1a13e, type: 3}
   description: When not putting all their eggs into one basket, chicken is frantically
     flapping around their competition.
-  offensiveAbility: Scrambled Eggs - splash on screen like squid ink from Mario Kart
-    for 4s (15s cooldown)
-  offensiveIcon: {fileID: 2800000, guid: 2843717f86f904d4eb4ad8d9ef226b08, type: 3}
-  defensiveAbility: Slow Falling - anytime Chicken jumps, instead of falling he glides
-    down to the ground (similar to Minecraft chickens) (passive)
-  defensiveIcon: {fileID: 2800000, guid: 72950d8a781396d4ba10ba9ad442899b, type: 3}
-  groundSpeed: 4
-  jumpForce: 5
-  strength: 3
+  playerPrefab: {fileID: 2543417414859824705, guid: 0c523b294357b594e8e4d843a1de2fc6, type: 3}
+  aiPrefab: {fileID: 2543417414859824705, guid: 74833e69480c347499685d88df541151, type: 3}
+  groundSpeed: 5
+  airSpeed: 5
+  jumpForce: 7
+  strength: 4
+  walkAnimationSpeed: 5
+  offensive:
+    name: "Scrambled Eggs"
+    description: "Splash on screen like squid ink from Mario Kart for {displayTime}s ({cooldown}s cooldown)"
+    icon: {fileID: 2800000, guid: 2843717f86f904d4eb4ad8d9ef226b08, type: 3}
+    cooldown: 12
+    values:
+    - field: displayTime
+      value: 4
+  defensive:
+    name: "Slow Falling"
+    description: "Anytime Chicken jumps, instead of falling he glides down to the ground (similar to Minecraft chickens) (passive)"
+    icon: {fileID: 2800000, guid: 72950d8a781396d4ba10ba9ad442899b, type: 3}
+    cooldown: 0
+    values: []

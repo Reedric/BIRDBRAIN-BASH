@@ -9,10 +9,14 @@ using UnityEngine;
 /// </summary>
 public struct LobbyPlayer : INetworkSerializable, IEquatable<LobbyPlayer>
 {
+    // The clientId of a spot an AI took over, which no real client has
+    public const ulong NoClient = ulong.MaxValue;
+
     public ulong clientId;
     public BirdType bird;
     public bool ready;
     public FixedString128Bytes name; // Empty until the player has sent it (see PlayerNames)
+    public bool isAI; // The player left after character select started, so an AI plays in their spot
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
@@ -20,9 +24,11 @@ public struct LobbyPlayer : INetworkSerializable, IEquatable<LobbyPlayer>
         serializer.SerializeValue(ref bird);
         serializer.SerializeValue(ref ready);
         serializer.SerializeValue(ref name);
+        serializer.SerializeValue(ref isAI);
     }
 
-    public bool Equals(LobbyPlayer other) => clientId == other.clientId && bird == other.bird && ready == other.ready && name == other.name;
+    public bool Equals(LobbyPlayer other) => clientId == other.clientId && bird == other.bird && ready == other.ready
+        && name == other.name && isAI == other.isAI;
 }
 
 /// <summary>
@@ -94,8 +100,32 @@ public class StartNetworkedLobbyForNumPlayers : NetworkBehaviour
         else if (eventData.EventType == ConnectionEvent.ClientDisconnected)
         {
             int index = IndexOf(eventData.ClientId);
-            if (index >= 0) Players.RemoveAt(index);
+            if (index < 0) return;
+
+            // In the lobby the spot just opens up. From character select on, everyone keeps their player number
+            // (and team), and an AI plays the bird they picked.
+            if (!NetworkSession.MatchStarted)
+            {
+                Players.RemoveAt(index);
+                return;
+            }
+
+            LobbyPlayer player = Players[index];
+            player.clientId = LobbyPlayer.NoClient;
+            player.isAI = true;
+            player.ready = true;
+            if (!Players[index].ready) player.bird = BirdType.OTHER; // Hadn't picked, so the AI gets a random bird
+            player.name = default;
+            Players[index] = player;
         }
+    }
+
+    // Host only: the name a player sent, cut down to fit on screen, or null if it never arrived
+    public static string NameOf(ulong clientId)
+    {
+        return knownNames.TryGetValue(clientId, out FixedString128Bytes name) && name.Length > 0
+            ? PlayerNames.Shorten(name.ToString())
+            : null;
     }
 
     private void AddPlayer(ulong clientId)
@@ -186,11 +216,12 @@ public class StartNetworkedLobbyForNumPlayers : NetworkBehaviour
     }
 
     /// <summary>
-    /// Any player can press the start button, the same as in a local game.
+    /// Only the host can start the match. Anyone else's request is ignored.
     /// </summary>
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-    public void RequestStartMatchRpc()
+    public void RequestStartMatchRpc(RpcParams rpcParams = default)
     {
+        if (rpcParams.Receive.SenderClientId != NetworkManager.ServerClientId) return;
         if (CanStartMatch()) StartMatch();
     }
 

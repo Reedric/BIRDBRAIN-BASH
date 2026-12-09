@@ -5756,7 +5756,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 2590062303
+  GlobalObjectIdHash: 1123773395
   InScenePlacedSourceGlobalObjectIdHash: 1123773395
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -5784,12 +5784,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  maxGroundSpeed: 4
-  maxAirSpeed: 3
-  jumpForce: 6
+  maxGroundSpeed: 5
+  maxAirSpeed: 4
+  jumpForce: 8
   rotationSpeed: 10
+  walkAnimationSpeed: 5
   rotationOffsetEuler: {x: 0, y: 90, z: 0}
   animator: {fileID: 0}
+  groundAccelTime: 0.15
+  groundStopTime: 0.2
+  airAccelTime: 0.3
+  airStopTime: 0.5
+  groundTurnSpeed: 720
+  airTurnSpeed: 360
+  pivotAngle: 120
+  facingTurnSpeed: 900
+  overspeedDeceleration: 20
+  slipperyTraction: 15
   grounded: 0
   overrideRotation: 0
   targetRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -5815,6 +5826,7 @@ MonoBehaviour:
   spikeStat: 4
   birdType: 3
   playerID: 0
+  practiceBall: {fileID: 0}
 --- !u!114 &5469645505749822664
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5831,6 +5843,7 @@ MonoBehaviour:
   _cooldownTime: 6
   dashSpeed: 60
   dashToDistance: 2
+  maxDashDuration: 1.5
 --- !u!54 &346269830226829327
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -5871,11 +5884,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   AbilitySlot: 0
-  _cooldownTime: 11
-  DebuffLength: 2
+  _cooldownTime: 17
+  DebuffLength: 1
   walkSpeed: 1
   hearts: {fileID: 2103532663826045379, guid: aa26f21b86994d044a963dfff8ce2292, type: 3}
   heartsOffset: 1.15
+  netMargin: 0.75
 --- !u!114 &7719913960851853918
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6091,6 +6105,10 @@ MonoBehaviour:
       NameHash: 1121630246
       Synchronize: 1
       ParameterType: 9
+    - name: walkSpeed
+      NameHash: 1214965104
+      Synchronize: 1
+      ParameterType: 1
   AnimatorParametersExpanded: 0
 --- !u!114 &5635663962401033285
 MonoBehaviour:

@@ -229,19 +229,13 @@ public class OptionsMenuUI : MonoBehaviour
 
     private int ReadLeftRight(Gamepad pad, Keyboard keyboard)
     {
-        if (pad != null)
-        {
-            // Only counts when it's mostly sideways, since up and down are for moving between rows
-            Vector2 stick = pad.leftStick.ReadValue();
-            if (Mathf.Abs(stick.x) >= stickDeadzone && Mathf.Abs(stick.x) > Mathf.Abs(stick.y))
-                return stick.x > 0f ? 1 : -1;
-        }
+        // Only counts when it's mostly sideways, since up and down are for moving between rows
+        Vector2 stick = MenuNavigation.Read(pad);
+        if (Mathf.Abs(stick.x) >= stickDeadzone && Mathf.Abs(stick.x) > Mathf.Abs(stick.y))
+            return stick.x > 0f ? 1 : -1;
 
-        if (keyboard != null)
-        {
-            if (keyboard.rightArrowKey.isPressed) return 1;
-            if (keyboard.leftArrowKey.isPressed) return -1;
-        }
+        Vector2 keys = MenuNavigation.Read(keyboard);
+        if (keys.x != 0f && keys.y == 0f) return keys.x > 0f ? 1 : -1;
 
         return 0;
     }

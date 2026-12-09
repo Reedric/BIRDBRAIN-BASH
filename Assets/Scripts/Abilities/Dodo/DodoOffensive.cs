@@ -20,6 +20,12 @@ public class DodoOffensive : BirdAbility
 	[SerializeField] private float courtMaximumZ = 3.5f;
 	[SerializeField] private float laneGap = 1f;
 
+	// Dodo's defensive builds its tower out of the same two dodos
+	public GameObject FirstDodoPrefab => firstDodoPrefab;
+	public GameObject SecondDodoPrefab => secondDodoPrefab;
+	public GameObject SpawnVfxPrefab => spawnVfxPrefab;
+	public GameObject DespawnVfxPrefab => despawnVfxPrefab;
+
 	private readonly List<GameObject> activeDodos = new();
 	private BallInteract ballInteract;
 	private Coroutine lifetimeCoroutine;
@@ -28,8 +34,8 @@ public class DodoOffensive : BirdAbility
 	{
 		ballInteract = GetComponent<BallInteract>();
 		AbilitySlot = AbilitySlot.Offensive;
-		_cooldownTime = 30f;
 	}
+
 
 	protected override bool Activate()
 	{

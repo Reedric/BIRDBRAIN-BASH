@@ -12683,7 +12683,7 @@ MonoBehaviour:
     m_Mode: 4
     m_WrapAround: 0
     m_SelectOnUp: {fileID: 1205306878}
-    m_SelectOnDown: {fileID: 2078819189}
+    m_SelectOnDown: {fileID: 1878044381}
     m_SelectOnLeft: {fileID: 170548454}
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
@@ -19272,11 +19272,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Navigation:
-    m_Mode: 3
+    m_Mode: 4
     m_WrapAround: 0
-    m_SelectOnUp: {fileID: 0}
+    m_SelectOnUp: {fileID: 1146768443}
     m_SelectOnDown: {fileID: 0}
-    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnLeft: {fileID: 2078819189}
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
@@ -19770,7 +19770,6 @@ MonoBehaviour:
   creditsText: {fileID: 298716576}
   creditsDuration: 30
   creditsSectionSpacing: 200
-  gameSceneName: Game
   aviarySceneName: Aviary
 --- !u!114 &1933689303
 MonoBehaviour:
@@ -19785,6 +19784,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   cursor1Prefab: {fileID: 1116536032}
+  playerCursorTextures:
+  - {fileID: 2800000, guid: a94ca28e66f88034687a5117a321165b, type: 3}
+  - {fileID: 2800000, guid: 8d8d0e39ca1c0e24fa49065c7bb4ec86, type: 3}
+  - {fileID: 2800000, guid: 5414cf5fc644721479e7f47451a9fada, type: 3}
+  - {fileID: 2800000, guid: e60201608a417b0498b4a3d311f5446f, type: 3}
   cursorPressScale: 0.65
   cursorShrinkDuration: 0.07
   cursorBounceDuration: 0.14

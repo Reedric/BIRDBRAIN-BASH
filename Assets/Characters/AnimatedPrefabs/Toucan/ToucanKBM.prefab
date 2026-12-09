@@ -6442,7 +6442,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d7ce7393f3be4e14887b4f803a969e6a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  AbilitySlot: 0
+  AbilitySlot: 1
   _cooldownTime: 0
   buffAmount: 2
   buffLength: 10
