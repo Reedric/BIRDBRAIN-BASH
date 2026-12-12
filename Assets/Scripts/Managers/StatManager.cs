@@ -62,7 +62,7 @@ public class StatManager : MonoBehaviour
         uiPlayerIcons[2] = scoreboard.transform.Find("RP1").GetComponent<RawImage>();
         uiPlayerIcons[3] = scoreboard.transform.Find("RP2").GetComponent<RawImage>();
 
-        while (GameManager.Instance.leftPlayer1 == null) yield return null;
+        while (GameManager.Instance.leftPlayer1 == null || TrainingCourt.IsActive) yield return null;
 
         BallInteract lp1bInteract = GameManager.Instance.leftPlayer1.GetComponent<BallInteract>();
         BallInteract lp2bInteract = GameManager.Instance.leftPlayer2.GetComponent<BallInteract>();
@@ -168,6 +168,9 @@ public class StatManager : MonoBehaviour
         // If the player index out of bound, return
         if (playerIndex < 0 || playerIndex > 3) return;
 
+        // If the tutorial is open, do not update stats
+        if (TrainingCourt.IsActive) return;
+
         // Figure out how many points to update the score with
         int pointsToAdd = GetScore(interaction);
 
@@ -226,49 +229,7 @@ public class StatManager : MonoBehaviour
     private Texture GetBirdIcon(BirdType birdType)
     {
         // Get the icon for the given bird type using the scriptable object data
-        switch (birdType)
-        {
-            case BirdType.CHICKEN:
-                return birds.GetBirdData("Chicken").icon;
-            case BirdType.CROW:
-                return birds.GetBirdData("Crow").icon;
-            case BirdType.DODO:
-                return birds.GetBirdData("Dodo").icon;
-            case BirdType.EAGLE:
-                return birds.GetBirdData("Eagle").icon;
-            case BirdType.HUMMINGBIRD:
-                return birds.GetBirdData("Hummingbird").icon;
-            case BirdType.KIWI:
-                return birds.GetBirdData("Kiwi").icon;
-            case BirdType.LOVEBIRD:
-                return birds.GetBirdData("Lovebird").icon;
-            case BirdType.MACAW:
-                return birds.GetBirdData("Macaw").icon;
-            case BirdType.OSTRICH:
-                return birds.GetBirdData("Ostrich").icon;
-            case BirdType.OWL:
-                return birds.GetBirdData("Owl").icon;
-            case BirdType.PELICAN:
-                return birds.GetBirdData("Pelican").icon;
-            case BirdType.PENGUIN:
-                return birds.GetBirdData("Penguin").icon;
-            case BirdType.PHOENIX:
-                return birds.GetBirdData("Phoenix").icon;
-            case BirdType.PUKEKO:
-                return birds.GetBirdData("Pukeko").icon;
-            case BirdType.ROBOPIGEON:
-                return birds.GetBirdData("31rd").icon;
-            case BirdType.SCISSORTAIL:
-                return birds.GetBirdData("Scissortail").icon;
-            case BirdType.SEAGULL:
-                return birds.GetBirdData("Seagull").icon;
-            case BirdType.SHIMAENAGA:
-                return birds.GetBirdData("Shima Enaga").icon;
-            case BirdType.TOUCAN:
-                return birds.GetBirdData("Toucan").icon;
-            default:
-                return birds.GetBirdData("Penguin").icon;
-        }
+        return birds.GetBirdData(birdType).icon;
     }
 
     /// <summary>
