@@ -2,7 +2,7 @@ using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
-public class GameManager : NetworkBehaviour
+public class GameManager : NetworkBehaviour, IRally
 {
     [Header("Left Team")]
     private GameObject leftPlayer1Local; // First player on left side (local multiplayer)
@@ -132,6 +132,11 @@ public class GameManager : NetworkBehaviour
     [Header("Countdown Reference")]
     [SerializeField] private countdown countdownScript; // Reference to the countdown script
 
+    [Header("Serve")]
+    [Tooltip("Seconds a player can hold the ball before it gets served for them")]
+    [SerializeField] private float serveTimeLimit = 15f;
+    private float serveTimer;
+
     private Vector3 leftPlayer1Origin; // The position of the 1st player on the left when the game starts
     private Vector3 leftPlayer2Origin; // The position of the 2nd player on the left when the game starts
     private Vector3 rightPlayer1Origin; // The position of the 1st player on the right when the game starts
@@ -180,6 +185,53 @@ public class GameManager : NetworkBehaviour
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
+    {
+        // The training court calls StartMatch itself when free practice starts
+        if (TrainingCourt.IsActive)
+        {
+            TrainingCourt.Open();
+            return;
+        }
+
+        ServeCountdown.Create();
+        StartMatch();
+    }
+
+    void Update()
+    {
+        CheckServeTimer();
+    }
+
+    // Seconds until the ball gets served for the player holding it, or -1 when no player is waiting to serve.
+    // Every machine counts for itself (online, the countdown it starts from runs everywhere at once), so clients can
+    // show it too, but only the host serves.
+    public float ServeSecondsLeft => serveClockRunning ? Mathf.Max(0f, serveTimeLimit - serveTimer) : -1f;
+    private bool serveClockRunning;
+
+    // Serves for a player who has held the ball too long. Not in the training court, where there's no rush.
+    private void CheckServeTimer()
+    {
+        serveClockRunning = false;
+
+        // AI birds serve on their own and have no BallInteract
+        if (TrainingCourt.IsActive || serveTimeLimit <= 0f || gameState != GameState.PointStart
+            || server == null || !server.TryGetComponent(out BallInteract player) || !IsCountdownComplete())
+        {
+            serveTimer = 0f;
+            return;
+        }
+
+        // Stops while a local match is paused (Time.deltaTime is 0 then)
+        serveClockRunning = true;
+        serveTimer += Time.deltaTime;
+        if (serveTimer < serveTimeLimit || !NetworkSession.HasAuthority) return;
+
+        serveTimer = 0f;
+        if (player.enabled) player.ServeBall();
+    }
+
+    // Waits for all four birds and the ball, and uses where the birds are then as their spots for each point
+    public void StartMatch()
     {
         // The host runs the match online, and clients just follow the network variables
         if (NetworkSession.HasAuthority) StartCoroutine(InitializeWhenPlayersAreReady());
@@ -276,7 +328,7 @@ public class GameManager : NetworkBehaviour
         return instance.countdownScript.IsCountdownComplete;
     }
 
-    // Rotate server when the team who did not serve whens a point
+    // Hands the serve to the next bird, always on the other team. ScoreManager does this every couple of points
     public static void RotateServer()
     {
         // Order for serve rotation:

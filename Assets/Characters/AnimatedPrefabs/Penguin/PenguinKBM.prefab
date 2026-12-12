@@ -7746,7 +7746,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85812cdd10db01d46a76b0a9c374a1f8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  AbilitySlot: 0
+  AbilitySlot: 1
   _cooldownTime: 5
   dashDuration: 1
   dashSpeed: 10

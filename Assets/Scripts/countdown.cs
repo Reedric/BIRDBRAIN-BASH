@@ -118,10 +118,22 @@ public class countdown : MonoBehaviour
     private void Start()
     {
         // Online, everyone starts together once the birds are spawned (see MultiplayerManager)
-        if (playOnStart && DataTransferManager.isLocal)
+        // The training court starts it itself, for free practice. Hidden rather than switched off, since the
+        // online countdown is found with FindFirstObjectByType.
+        if (TrainingCourt.IsActive)
+        {
+            if (canvasGroup != null) canvasGroup.alpha = 0f;
+        }
+        else if (playOnStart && DataTransferManager.isLocal)
             StartCountdown();
         else if (!DataTransferManager.isLocal && canvasGroup != null)
             canvasGroup.alpha = 0f; // Keep it hidden until then, since the image starts out showing a number
+    }
+
+    // The training court's drills start without a countdown, once everyone has loaded
+    public void HideWaitingOverlay()
+    {
+        if (waitingOverlay != null) waitingOverlay.SetActive(false);
     }
 
     public void StartCountdown()
@@ -145,6 +157,10 @@ public class countdown : MonoBehaviour
     // How far through a stage an online countdown should be right now
     private float GetSharedStageTime(int stage)
     {
+        // The session ended mid-countdown, so just finish it
+        if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+            return float.MaxValue;
+
         return (float)(NetworkManager.Singleton.ServerTime.Time - sharedStartTime) - stage * stageDuration;
     }
 

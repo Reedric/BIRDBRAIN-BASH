@@ -9,98 +9,65 @@ public class FresnelManager : MonoBehaviour
 
     private Renderer[] ballRenderers;
     private int currentHighlightPlayer = -1;
-    private BallInteract[] allPlayers;
-    private AIBehavior[] allAIs;
     private Rigidbody ballRb;
     private bool fresnelActive = false;
+    private readonly GameObject[] birds = new GameObject[4];
 
-    void Start()
-    {
-        // Find the ball's renderers
-        var ballObj = BallManager.Instance.gameObject;
-        ballRenderers = ballObj.GetComponentsInChildren<Renderer>();
-        ballRb = ballObj.GetComponent<Rigidbody>();
-
-        // Find all BallInteract scripts (players) and sort by their stable slot IDs
-        allPlayers = FindObjectsByType<BallInteract>(FindObjectsSortMode.None);
-        System.Array.Sort(allPlayers, (a, b) =>
-        {
-            int idCompare = a.playerID.CompareTo(b.playerID);
-            if (idCompare != 0) return idCompare;
-            int xCompare = a.transform.position.x.CompareTo(b.transform.position.x);
-            return xCompare != 0 ? xCompare : a.transform.position.z.CompareTo(b.transform.position.z);
-        });
-
-        // Find all AIBehavior scripts (AIs) and sort by their assigned slot IDs as well.
-        allAIs = FindObjectsByType<AIBehavior>(FindObjectsSortMode.None);
-        System.Array.Sort(allAIs, (a, b) =>
-        {
-            int idCompare = a.playerID.CompareTo(b.playerID);
-            if (idCompare != 0) return idCompare;
-            int xCompare = a.transform.position.x.CompareTo(b.transform.position.x);
-            return xCompare != 0 ? xCompare : a.transform.position.z.CompareTo(b.transform.position.z);
-        });
-    }
-
+    // The birds are looked up every frame from GameManager, rather than once in Start. Start could run before
+    // MultiplayerManager had spawned them (the order isn't fixed, and differs between scenes), which left this with
+    // no birds and the ball never lit up for the whole match.
     void Update()
     {
-        if (ballRb == null || ballRenderers == null || ballRenderers.Length == 0) return;
+        if (!FindBall()) return;
 
-        int highlightIndex = -1;
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null) return;
+
+        birds[0] = gameManager.leftPlayer1;
+        birds[1] = gameManager.leftPlayer2;
+        birds[2] = gameManager.rightPlayer1;
+        birds[3] = gameManager.rightPlayer2;
+
+        int matIndex = -1;
         float closestDist = float.MaxValue;
-        bool isAI = false;
 
-        // Check all players
-        for (int i = 0; i < allPlayers.Length; i++)
+        for (int i = 0; i < birds.Length; i++)
         {
-            var player = allPlayers[i];
-            if (player.IsPlayerNearBall())
+            GameObject bird = birds[i];
+            if (bird == null || !bird.activeInHierarchy) continue;
+
+            // Only whoever should hit it next. The bird that just touched the ball isn't allowed to again
+            if (!BallTurn.IsBirdsTurn(bird)) continue;
+
+            bool near;
+            int playerID;
+            if (bird.TryGetComponent(out BallInteract player) && player.enabled)
             {
-                float dist = Vector3.Distance(player.transform.position, ballRb.transform.position);
-                if (dist < closestDist)
-                {
-                    closestDist = dist;
-                    highlightIndex = i;
-                    isAI = false;
-                }
+                near = player.IsPlayerNearBall();
+                playerID = player.playerID;
             }
-        }
-
-        // Check all AIs
-        for (int i = 0; i < allAIs.Length; i++)
-        {
-            var ai = allAIs[i];
-            if (ai != null && IsAINearBall(ai))
+            else if (bird.TryGetComponent(out AIBehavior ai))
             {
-                float dist = Vector3.Distance(ai.transform.position, ballRb.transform.position);
-                if (dist < closestDist)
-                {
-                    closestDist = dist;
-                    highlightIndex = i;
-                    isAI = true;
-                }
+                near = IsAINearBall(ai);
+                playerID = ai.playerID;
+            }
+            else continue;
+
+            if (!near) continue;
+
+            float dist = Vector3.Distance(bird.transform.position, ballRb.transform.position);
+            if (dist < closestDist)
+            {
+                closestDist = dist;
+                matIndex = playerID >= 0 ? playerID : i;
             }
         }
 
         // Ball is in someone's radius
-        if (highlightIndex != -1)
+        if (matIndex != -1)
         {
-            int matIndex;
-            if (isAI)
-            {
-                var selectedAI = allAIs[highlightIndex];
-                matIndex = selectedAI != null && selectedAI.playerID >= 0 ? selectedAI.playerID : highlightIndex;
-            }
-            else
-            {
-                var selectedPlayer = allPlayers[highlightIndex];
-                matIndex = selectedPlayer != null && selectedPlayer.playerID >= 0 ? selectedPlayer.playerID : highlightIndex;
-            }
-
             if (!fresnelActive || matIndex != currentHighlightPlayer)
-            {
                 ApplyFresnelMaterial(matIndex);
-            }
         }
         else if (fresnelActive)
         {
@@ -109,9 +76,18 @@ public class FresnelManager : MonoBehaviour
 
         // Remove fresnel if ball is hit or touches ground
         if (fresnelActive && BallIsInactive())
-        {
             RestoreDefaultMaterial();
-        }
+    }
+
+    private bool FindBall()
+    {
+        if (ballRb != null && ballRenderers != null && ballRenderers.Length > 0) return true;
+        if (BallManager.Instance == null) return false;
+
+        GameObject ballObj = BallManager.Instance.gameObject;
+        ballRenderers = ballObj.GetComponentsInChildren<Renderer>();
+        ballRb = ballObj.GetComponent<Rigidbody>();
+        return ballRb != null && ballRenderers.Length > 0;
     }
 
     private void ApplyFresnelMaterial(int matIndex)

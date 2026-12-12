@@ -27,6 +27,7 @@ public class ControlsMenuUI : MonoBehaviour
     private static readonly (string action, string name)[] listedControls =
     {
         ("Player/Move", "Move"),
+        ("Player/Direction", "Aim (hold while hitting)"),
         ("Player/Jump", "Jump"),
         ("Player/Defensive Action", "Bump / Set"),
         ("Player/Offensive Action", "Serve / Spike"),

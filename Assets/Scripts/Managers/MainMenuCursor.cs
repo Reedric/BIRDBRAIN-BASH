@@ -13,6 +13,11 @@ public class MainMenuCursor : MonoBehaviour
 {
     public Transform cursor1Prefab;
 
+    [Tooltip("Cursor pictures for players 1 to 4. In an online lobby the cursor shows which player you are.")]
+    public Texture[] playerCursorTextures = new Texture[4];
+    private RawImage cursorImage;
+    private int shownCursorPlayer = -1;
+
     [Header("Cursor Animation")]
     [Range(0.1f, 0.99f)]
     public float cursorPressScale = 0.65f;
@@ -52,14 +57,12 @@ public class MainMenuCursor : MonoBehaviour
     private List<Selectable> uiSelectables = new();
     private int currentTargetIndex = -1;
     private MenuType lastMenuActive;
-    private float lastMoveTime;
+    private readonly MenuNavigation navigation = new();
     private float panelSwitchedTime;
+    private int lastTypingFrame = -10;
 
     [Tooltip("Minimum stick magnitude to trigger a navigation move")]
     public float inputDeadzone = 0.5f;
-
-    [Tooltip("Minimum seconds between directional navigation moves")]
-    public float inputRepeatDelay = 0.12f;
 
     [Tooltip("Seconds to ignore A after the active menu panel changes")]
     public float panelSwitchInputBlockDuration = 0.18f;
@@ -82,6 +85,10 @@ public class MainMenuCursor : MonoBehaviour
     {
         // The mouse is free to move until a controller gets used
         MenuMouse.Release();
+
+        // This moves around and presses the buttons itself. With the EventSystem doing it too, one press of A
+        // clicked twice and one push of the stick could move twice. The mouse and typing still go through it.
+        if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = false;
 
         CreatePlayerCursor();
 
@@ -143,26 +150,65 @@ public class MainMenuCursor : MonoBehaviour
         bool usedMouse = UpdateMouseInput(typing);
         if (!usedMouse && !typing) KeepEventSystemOnTarget();
 
+        // Enter and Escape finish typing in a text field, which can happen just before this runs. They shouldn't then
+        // also press a button or go back.
+        if (typing) lastTypingFrame = Time.frameCount;
+        bool keysFree = Time.frameCount - lastTypingFrame > 1;
+
         // The stick and d-pad, or the arrow keys and WASD, all move between buttons the same way
-        Vector2 move = Vector2.zero;
-        bool submit = false;
-        if (pad != null)
+        Vector2 move = MenuNavigation.Read(pad);
+        bool submit = pad != null && pad.aButton.wasPressedThisFrame;
+        bool back = pad != null && pad.bButton.wasPressedThisFrame;
+        if (keyboard != null && keysFree)
         {
-            move = pad.leftStick.ReadValue();
-            if (move.sqrMagnitude < 0.01f) move = pad.dpad.ReadValue();
-            submit = pad.aButton.wasPressedThisFrame;
-        }
-        if (keyboard != null && !typing)
-        {
-            Vector2 keys = new Vector2(
-                (keyboard.rightArrowKey.isPressed || keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.leftArrowKey.isPressed || keyboard.aKey.isPressed ? 1f : 0f),
-                (keyboard.upArrowKey.isPressed || keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.downArrowKey.isPressed || keyboard.sKey.isPressed ? 1f : 0f));
+            Vector2 keys = MenuNavigation.Read(keyboard);
             if (keys != Vector2.zero) move = keys;
             submit |= keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame;
+            back |= keyboard.escapeKey.wasPressedThisFrame;
         }
 
         UpdateControllerInput(move, submit);
+        if (back) GoBack();
         UpdateCursorPosition();
+        UpdateCursorPicture();
+    }
+
+    // Player 1's cursor, or in an online lobby, the cursor for whichever player number this is
+    private void UpdateCursorPicture()
+    {
+        if (cursorImage == null || playerCursorTextures == null) return;
+
+        int player = LocalOnlinePlayer();
+        if (player == shownCursorPlayer) return;
+        shownCursorPlayer = player;
+
+        if (player < playerCursorTextures.Length && playerCursorTextures[player] != null)
+            cursorImage.texture = playerCursorTextures[player];
+    }
+
+    private static int LocalOnlinePlayer()
+    {
+        StartNetworkedLobbyForNumPlayers lobby = StartNetworkedLobbyForNumPlayers.Instance;
+        if (lobby == null || !lobby.IsSpawned || Unity.Netcode.NetworkManager.Singleton == null) return 0;
+
+        ulong localClient = Unity.Netcode.NetworkManager.Singleton.LocalClientId;
+        for (int i = 0; i < lobby.Players.Count; i++)
+        {
+            if (lobby.Players[i].clientId == localClient) return i;
+        }
+        return 0;
+    }
+
+    // B or Escape presses the screen's back button. The options and controls do this themselves, and the online lobby
+    // doesn't, since leaving it ends the session.
+    private void GoBack()
+    {
+        if (lastMenuActive is MenuType.Main or MenuType.Options or MenuType.Controls or MenuType.OnlineLobby) return;
+
+        int index = uiSelectables.FindIndex(selectable => selectable != null && selectable.name == "Back"
+            && selectable.gameObject.activeInHierarchy && selectable.IsInteractable());
+        if (index >= 0 && TryActivateTargetAtIndex(index))
+            AudioManager.PlayButtonSelectSound();
     }
 
     private bool mouseActive;
@@ -283,6 +329,7 @@ public class MainMenuCursor : MonoBehaviour
         playerCursor = Instantiate(cursor1Prefab, transform.root);
         playerCursor.name = "Cursor_Player1";
         cursorBaseScale = playerCursor.localScale;
+        cursorImage = playerCursor.GetComponent<RawImage>();
         MenuMouse.MakeClickThrough(playerCursor.gameObject);
 
         RectTransform rt = playerCursor.GetComponent<RectTransform>();
@@ -292,7 +339,8 @@ public class MainMenuCursor : MonoBehaviour
 
     private void UpdateControllerInput(Vector2 input, bool submit)
     {
-        if (input.magnitude >= inputDeadzone && Time.time - lastMoveTime >= inputRepeatDelay && uiSelectables.Count > 0)
+        Vector2Int direction = MenuNavigation.ToDirection(input, inputDeadzone);
+        if (navigation.ShouldMove(direction) && uiSelectables.Count > 0)
         {
             Selectable current = (currentTargetIndex >= 0 && currentTargetIndex < uiSelectables.Count)
                 ? uiSelectables[currentTargetIndex]
@@ -311,36 +359,25 @@ public class MainMenuCursor : MonoBehaviour
             if (current != null)
             {
                 Navigation nav = current.navigation;
-                Selectable next = null;
+                Selectable next = direction.x > 0 ? nav.selectOnRight
+                    : direction.x < 0 ? nav.selectOnLeft
+                    : direction.y > 0 ? nav.selectOnUp
+                    : nav.selectOnDown;
 
-                if (Mathf.Abs(input.x) > Mathf.Abs(input.y))
-                    next = (input.x > 0f) ? nav.selectOnRight : nav.selectOnLeft;
-                else
-                    next = (input.y > 0f) ? nav.selectOnUp : nav.selectOnDown;
+                int nextIndex = next != null ? uiSelectables.IndexOf(next) : -1;
 
-                int nextIndex = -1;
-                if (next != null)
-                    nextIndex = uiSelectables.IndexOf(next);
+                // No link that way, or one to a button that isn't showing. Left and right change a setting on the
+                // options screen, so they don't move there.
+                if (nextIndex < 0 && lastMenuActive != MenuType.Options)
+                    nextIndex = FindClosestTargetIndex(currentTargetIndex, direction);
 
                 if (nextIndex >= 0 && nextIndex != currentTargetIndex)
                 {
                     currentTargetIndex = nextIndex;
                     desiredCursorPosition = GetPreferredScreenPosition(uiTargets[nextIndex]);
                     if (EventSystem.current != null)
-                        EventSystem.current.SetSelectedGameObject(next.gameObject);
+                        EventSystem.current.SetSelectedGameObject(uiSelectables[nextIndex].gameObject);
                     AudioManager.PlayButtonHoverSound();
-                    lastMoveTime = Time.time;
-                }
-                else if (next == null && lastMenuActive != MenuType.Options) // Left and right change a setting there
-                {
-                    int fallback = FindClosestTargetIndex(cursorPosition, input);
-                    if (fallback >= 0 && fallback != currentTargetIndex)
-                    {
-                        currentTargetIndex = fallback;
-                        desiredCursorPosition = GetPreferredScreenPosition(uiTargets[fallback]);
-                        AudioManager.PlayButtonHoverSound();
-                        lastMoveTime = Time.time;
-                    }
                 }
             }
         }
@@ -592,35 +629,18 @@ public class MainMenuCursor : MonoBehaviour
         return best;
     }
 
-    private int FindClosestTargetIndex(Vector2 fromPoint, Vector2 direction)
+    // The nearest button that way from the current one, for when it has no link in that direction
+    private int FindClosestTargetIndex(int fromIndex, Vector2Int direction)
     {
-        if (uiTargets == null || uiTargets.Count == 0) return -1;
+        if (fromIndex < 0 || fromIndex >= uiTargets.Count) return -1;
 
-        int best = -1;
-        float bestScore = float.MaxValue;
-        Vector2 dir = direction.normalized;
-        bool useDir = direction.sqrMagnitude > 0.001f;
-
-        for (int i = 0; i < uiTargets.Count; ++i)
+        return MenuNavigation.ClosestInDirection(GetPreferredScreenPosition(uiTargets[fromIndex]), direction, uiTargets.Count, i =>
         {
-            Vector2 target = GetPreferredScreenPosition(uiTargets[i]);
-            Vector2 toTarget = target - fromPoint;
-            float dist = toTarget.sqrMagnitude;
-            float score = dist;
-            if (useDir)
-            {
-                Vector2 toDir = toTarget.normalized;
-                float dot = Vector2.Dot(dir, toDir);
-                score = dist * (1f - Mathf.Clamp01((dot + 1f) / 2f));
-            }
-            if (score < bestScore)
-            {
-                bestScore = score;
-                best = i;
-            }
-        }
-
-        return best;
+            Selectable selectable = uiSelectables[i];
+            bool usable = i != fromIndex && uiTargets[i] != null && uiTargets[i].gameObject.activeInHierarchy
+                && (selectable == null || selectable.IsInteractable());
+            return usable ? GetPreferredScreenPosition(uiTargets[i]) : null;
+        });
     }
 
     private bool TryActivateTargetAtIndex(int index)
@@ -629,9 +649,10 @@ public class MainMenuCursor : MonoBehaviour
         Selectable selectable = uiSelectables[index];
         if (selectable == null) return false;
 
-        if (selectable.TryGetComponent<Button>(out Button uiButton) && uiButton.interactable)
+        // Submitting it rather than calling onClick also flashes the button's pressed color
+        if (selectable.TryGetComponent<Button>(out Button uiButton) && uiButton.IsInteractable() && EventSystem.current != null)
         {
-            uiButton.onClick.Invoke();
+            ExecuteEvents.Execute(uiButton.gameObject, new BaseEventData(EventSystem.current), ExecuteEvents.submitHandler);
             return true;
         }
 

@@ -13,7 +13,6 @@ GameObject:
   - component: {fileID: 1596495973196653865}
   - component: {fileID: 8521965719503099404}
   - component: {fileID: 189763753370555248}
-  - component: {fileID: 2179847074991214835}
   - component: {fileID: 5339363692880780012}
   - component: {fileID: 5503641869623287145}
   - component: {fileID: 3822498814426590696}
@@ -147,32 +146,6 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 80
   m_CollisionDetection: 0
---- !u!114 &2179847074991214835
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3175117971104434883}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f8d4e2e6aff8b4245811c0e5020de2c2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  AbilitySlot: 0
-  _cooldownTime: 0
-  dashCooldown: 0
-  dashDuration: 0.5
-  dashSpeed: 10
-  rotationSpeed: 8
-  tempIce: {fileID: 0}
-  penguinHeight: 0
-  isDashing: 0
-  ballCollider: {fileID: 0}
-  iceCollider: {fileID: 0}
-  usingSnowBall: 0
-  normalBallMaterial: {fileID: 0}
-  snowballMaterial: {fileID: 0}
 --- !u!198 &5339363692880780012
 ParticleSystem:
   m_ObjectHideFlags: 0

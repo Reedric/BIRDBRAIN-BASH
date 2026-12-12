@@ -21,6 +21,10 @@ public class PauseMenu : MonoBehaviour
     [Header("Controls")]
     public InputSystemUIInputModule inputModule;
 
+    [Header("Training court")]
+    [Tooltip("Only shown in the training court, where it ends the tutorial for everyone")]
+    public Button leaveTutorialButton;
+
     private InputActionMap menuActions;
     private InputAction pauseAction;
 
@@ -66,6 +70,7 @@ public class PauseMenu : MonoBehaviour
     {
         Instance = this;
         StyleButtons();
+        SetUpLeaveTutorialButton();
 
         // The map scenes have the buttons' highlights in them already (see MenuScreenBuilder), so this is only for a
         // scene that doesn't
@@ -322,7 +327,7 @@ public class PauseMenu : MonoBehaviour
         }
         else
         {
-            AudioManager.PlayDefaultBackground();
+            AudioManager.ResumeAfterPause();
             HideCursor();
             PutAwayMouse();
         }
@@ -344,6 +349,19 @@ public class PauseMenu : MonoBehaviour
                 if (label != null) label.text = "Return to Lobby";
             }
         }
+    }
+
+    // The buttons are in a layout group, so hiding this doesn't leave a gap
+    private void SetUpLeaveTutorialButton()
+    {
+        if (leaveTutorialButton == null) return;
+
+        leaveTutorialButton.gameObject.SetActive(TrainingCourt.IsActive);
+        if (!TrainingCourt.IsActive) return;
+
+        TMP_Text label = leaveTutorialButton.GetComponentsInChildren<TMP_Text>(true).FirstOrDefault(text => text.gameObject.activeSelf);
+        if (label != null) label.text = TrainingCourt.LeaveLabel;
+        leaveTutorialButton.onClick.AddListener(TrainingCourt.Leave);
     }
 
     // Online, the menu gets its own copy of the input actions, like PlayerNetworkController does for gameplay.
@@ -382,9 +400,8 @@ public class PauseMenu : MonoBehaviour
         // it, which is invisible during a match but would still catch every click and stop the mouse reaching the menu.
         pauseMenuUI.transform.SetAsLastSibling();
 
-        // The cursor follows the selection, so make sure that the pause menu has one
-        GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-        if (EventSystem.current != null && (selected == null || !selected.transform.IsChildOf(pauseMenuUI.transform)))
+        // Always opens on Resume, rather than whatever was highlighted when it was last closed. The cursor follows this.
+        if (EventSystem.current != null)
             EventSystem.current.SetSelectedGameObject(pauseMenuUI.GetComponentInChildren<Button>().gameObject);
 
         GameObject prefab = Resources.Load<GameObject>($"MenuCursor{Mathf.Clamp(playerIndex, 0, 3) + 1}");
@@ -430,9 +447,12 @@ public class PauseMenu : MonoBehaviour
             // Pause() turns off everyone else's gameplay controls, so they have to be turned back on here
             playerInput.ActivateInput();
             playerInput.actions.FindActionMap("UI")?.Enable();
+
+            // A and Space press Resume and also jump, so the bird would jump as soon as the game carried on
+            if (playerInput.TryGetComponent(out CharacterMovement movement)) movement.WaitForJumpRelease();
         }
 
-        AudioManager.PlayDefaultBackground();
+        AudioManager.ResumeAfterPause();
     }
 
     // The PlayerInput of whoever paused a local match, or null if that's nobody's (demo mode).

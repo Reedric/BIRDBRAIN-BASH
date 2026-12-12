@@ -16,6 +16,7 @@ using Unity.Netcode;
 /// </summary>
 public struct OnlineRosterEntry : INetworkSerializable
 {
+    public bool filled; // False for a slot nobody's in yet, like before the training court's free practice
     public NetworkObjectReference bird;
     public BirdType birdType;
     public bool onLeft;
@@ -24,6 +25,7 @@ public struct OnlineRosterEntry : INetworkSerializable
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
     {
+        serializer.SerializeValue(ref filled);
         serializer.SerializeValue(ref bird);
         serializer.SerializeValue(ref birdType);
         serializer.SerializeValue(ref onLeft);
@@ -43,7 +45,6 @@ public class MultiplayerManager : NetworkBehaviour
     // How long to wait for a controller to be connected before giving up
     [SerializeField] private float controllerWaitTimeout = 10f;
 
-    private CharacterManager cManager; // Instance of character manager
     private static MultiplayerManager instance; // Singleton reference to the manager
     private List<bool> isKBMInput; // List of inputs for players (true is KBM, false is Controller) [Only ONE KBM allowed]
     private List<BirdType> selectedBirds; // List of birds each player selected
@@ -70,6 +71,10 @@ public class MultiplayerManager : NetworkBehaviour
     // Online: the bird in each player slot, sent to clients once they have all been spawned
     private readonly OnlineRosterEntry[] onlineRoster = new OnlineRosterEntry[4];
 
+    // Online, host only: whose bird is in each slot, and the bird a player who left was playing (for their AI)
+    private readonly ulong[] rosterClientIds = { LobbyPlayer.NoClient, LobbyPlayer.NoClient, LobbyPlayer.NoClient, LobbyPlayer.NoClient };
+    private readonly BirdType?[] departedBirds = new BirdType?[4];
+
     void Awake()
     {
         // Assign the instance
@@ -84,9 +89,6 @@ public class MultiplayerManager : NetworkBehaviour
             // DontDestroyOnLoad(gameObject);
         }
 
-        // Debug.Log("Getting character manager...");
-        cManager = GetComponent<CharacterManager>();
-
         // Subscribe to device changes to handle disconnects and reconnects
         InputSystem.onDeviceChange += OnDeviceChange;
     }
@@ -97,7 +99,11 @@ public class MultiplayerManager : NetworkBehaviour
         if (!DataTransferManager.isLocal)
         {
             HidePlayerIndicators();
-            if (NetworkSession.IsServer) StartCoroutine(InitializeOnlinePlayers());
+            if (NetworkSession.IsServer)
+            {
+                NetworkSession.PlayerLeft += OnPlayerLeft;
+                StartCoroutine(InitializeOnlinePlayers());
+            }
             return;
         }
 
@@ -196,6 +202,7 @@ public class MultiplayerManager : NetworkBehaviour
     {
         // Always unsubscribe to avoid stale callbacks after scene unload
         InputSystem.onDeviceChange -= OnDeviceChange;
+        NetworkSession.PlayerLeft -= OnPlayerLeft;
         base.OnDestroy();
     }
 
@@ -222,25 +229,41 @@ public class MultiplayerManager : NetworkBehaviour
 
         List<LobbyPlayer> lobbyPlayers = DataTransferManager.onlineRoster ?? new List<LobbyPlayer>();
 
-        // Everyone online counts as a controller player for AI difficulty purposes
+        // Everyone online counts as a controller player for AI difficulty purposes. A spot an AI took over from a
+        // player who left counts as keyboard, so it isn't counted as a person.
         isKBMInput = new List<bool>();
         selectedBirds = new List<BirdType>();
         foreach (LobbyPlayer lobbyPlayer in lobbyPlayers)
         {
-            isKBMInput.Add(false);
+            isKBMInput.Add(lobbyPlayer.isAI);
             selectedBirds.Add(lobbyPlayer.bird);
         }
 
         ScoreManager.Instance.readiedUp = new bool[4];
 
+        // The training court adds the AI and starts the countdown itself, for free practice
         for (int playerIndex = 0; playerIndex < 4; ++playerIndex)
         {
-            if (playerIndex < lobbyPlayers.Count) SpawnOnlinePlayer(playerIndex, lobbyPlayers[playerIndex]);
-            else MakeAI(playerIndex);
+            if (playerIndex >= lobbyPlayers.Count)
+            {
+                if (!TrainingCourt.IsActive) MakeAI(playerIndex);
+                continue;
+            }
+
+            LobbyPlayer lobbyPlayer = lobbyPlayers[playerIndex];
+            if (!lobbyPlayer.isAI && NetworkSession.IsConnected(lobbyPlayer.clientId))
+            {
+                SpawnOnlinePlayer(playerIndex, lobbyPlayer);
+                continue;
+            }
+
+            // Left before the match loaded, so an AI plays their bird
+            departedBirds[playerIndex] = lobbyPlayer.bird;
+            if (!TrainingCourt.IsActive) MakeAI(playerIndex, lobbyPlayer.bird);
         }
 
         ApplyRosterRpc(onlineRoster, GameSettings.EnsureInstance().CurrentTeamArrangement);
-        NetworkFx.StartCountdownEverywhere();
+        if (!TrainingCourt.IsActive) NetworkFx.StartCountdownEverywhere();
     }
 
     private void SpawnOnlinePlayer(int playerIndex, LobbyPlayer lobbyPlayer)
@@ -253,7 +276,7 @@ public class MultiplayerManager : NetworkBehaviour
             selectedBirds[playerIndex] = type;
         }
 
-        GameObject bird = Instantiate(GetBirdModel(type, true, false));
+        GameObject bird = Instantiate(GetBirdModel(type, true));
         int spawnSlot = GetSpawnSlot(playerIndex);
 
         // Place the bird before spawning it so clients don't see it slide over from somewhere else
@@ -265,9 +288,11 @@ public class MultiplayerManager : NetworkBehaviour
         netObj.SpawnAsPlayerObject(clientId, true);
 
         MakePlayer(bird, playerIndex);
+        rosterClientIds[playerIndex] = clientId;
 
         onlineRoster[playerIndex] = new OnlineRosterEntry
         {
+            filled = true,
             bird = netObj,
             birdType = type,
             onLeft = spawnSlot < 2,
@@ -294,7 +319,9 @@ public class MultiplayerManager : NetworkBehaviour
         {
             bool allFound = true;
             for (int i = 0; i < roster.Length; ++i)
-                allFound &= roster[i].bird.TryGet(out birds[i]);
+            {
+                if (roster[i].filled) allFound &= roster[i].bird.TryGet(out birds[i]);
+            }
 
             if (allFound) break;
 
@@ -310,11 +337,16 @@ public class MultiplayerManager : NetworkBehaviour
         for (int playerIndex = 0; playerIndex < roster.Length; ++playerIndex)
         {
             OnlineRosterEntry entry = roster[playerIndex];
+            if (!entry.filled) continue;
+
             HUDManager.Instance?.RegisterAICard(playerIndex, entry.birdType);
 
-            // Online, a player's card shows their name (see PlayerNames). AI cards keep their bird's name.
+            // Online, a player's card shows their name (see PlayerNames). AI cards keep their bird's name, including
+            // one that took over from a player who left.
             if (!entry.isAI && entry.playerName.Length > 0)
                 HUDManager.Instance?.SetPlayerName(playerIndex, entry.playerName.ToString());
+            else if (entry.isAI)
+                HUDManager.Instance?.SetPlayerName(playerIndex, null);
 
             NetworkObject bird = birds[playerIndex];
             if (IsServer || bird == null) continue;
@@ -413,7 +445,7 @@ public class MultiplayerManager : NetworkBehaviour
             }
 
             // Get the prefab for this player
-            GameObject birdPrefab = GetBirdModel(type, true, isKBMInput[playerCount]);
+            GameObject birdPrefab = GetBirdModel(type, true);
 
             PlayerInput player;
             if (kbm)
@@ -450,7 +482,8 @@ public class MultiplayerManager : NetworkBehaviour
 
         // Now add AI players, if necessary.
         // In demo mode playerCount starts at 0, so all four slots are filled with AI here.
-        while (playerCount < 4)
+        // No AI in the training court until free practice (see FillEmptySlotsWithAI)
+        while (playerCount < 4 && !TrainingCourt.IsActive)
         {
             // Spawn AI and give it the appropriate components
             MakeAI(playerCount);
@@ -458,6 +491,81 @@ public class MultiplayerManager : NetworkBehaviour
             // Increment player count
             playerCount++;
         }
+    }
+
+    // Host: an AI takes over from a player who left the match
+    private void OnPlayerLeft(ulong clientId)
+    {
+        int playerIndex = Array.IndexOf(rosterClientIds, clientId);
+        if (playerIndex < 0) return;
+
+        rosterClientIds[playerIndex] = LobbyPlayer.NoClient;
+        departedBirds[playerIndex] = onlineRoster[playerIndex].birdType;
+
+        // The training court's drills have no AI. Free practice puts one in (FillEmptySlotsWithAI).
+        if (TrainingCourt.PracticeBallsInUse) return;
+
+        if (ReplaceWithAI(playerIndex))
+            ApplyRosterRpc(onlineRoster, GameSettings.EnsureInstance().CurrentTeamArrangement);
+    }
+
+    // Swaps the bird of a player who left for an AI playing the same bird, right where they were
+    private bool ReplaceWithAI(int playerIndex)
+    {
+        OnlineRosterEntry entry = onlineRoster[playerIndex];
+        if (!entry.filled || entry.isAI || !entry.bird.TryGet(out NetworkObject leftBird)) return false;
+
+        GameObject left = leftBird.gameObject;
+        Vector3 position = left.transform.position;
+        GameManager gameManager = GameManager.Instance;
+        bool wasServing = gameManager.server == left;
+        bool hitLast = gameManager.lastHit == left;
+
+        // Takes over their slot on the team, their follower and their card
+        GameObject ai = MakeAI(playerIndex, entry.birdType);
+        if (ai == null) return false;
+
+        NetworkSession.Teleport(ai, position);
+        if (wasServing) gameManager.server = ai;
+        if (hitLast) gameManager.lastHit = ai;
+
+        if (leftBird.IsSpawned) leftBird.Despawn(true);
+        else Destroy(left);
+        return true;
+    }
+
+    // Used by the training court's free practice
+    public void FillEmptySlotsWithAI()
+    {
+        // Online, anyone who left during the drills gets an AI now
+        if (NetworkSession.IsServer)
+        {
+            for (int playerIndex = 0; playerIndex < 4; playerIndex++)
+            {
+                if (onlineRoster[playerIndex].filled && !onlineRoster[playerIndex].isAI && rosterClientIds[playerIndex] == LobbyPlayer.NoClient)
+                    ReplaceWithAI(playerIndex);
+            }
+        }
+
+        // A replaced bird is still around until the end of the frame, so its slot counts as taken here
+        HashSet<int> takenSlots = new(FindObjectsByType<BallInteract>(FindObjectsSortMode.None)
+            .Where(bird => bird.TryGetComponent(out PlayerInput _))
+            .Select(bird => bird.playerID));
+
+        for (int playerIndex = 0; playerIndex < 4; playerIndex++)
+        {
+            if (!takenSlots.Contains(playerIndex)) MakeAI(playerIndex, departedBirds[playerIndex] ?? BirdType.OTHER);
+        }
+
+        // Start() has already run, so register them now
+        foreach (var (playerIndex, birdType) in pendingAIRegistrations)
+        {
+            HUDManager.Instance?.RegisterAICard(playerIndex, birdType);
+        }
+        pendingAIRegistrations.Clear();
+
+        // Online, clients need to hear about the new birds
+        if (NetworkSession.IsServer) ApplyRosterRpc(onlineRoster, GameSettings.EnsureInstance().CurrentTeamArrangement);
     }
 
     PlayerInput InitializeKeyboardPlayer(GameObject prefab)
@@ -561,72 +669,53 @@ public class MultiplayerManager : NetworkBehaviour
         return null;
     }
 
-    GameObject GetBirdModel(BirdType type, bool isPlayer, bool isKBM)
+    // The prefab for a bird, from its BirdData. Keyboard players use the same one as controller players:
+    // InitializeKeyboardPlayer pairs it with the keyboard, and the networking parts are switched off in local
+    // matches (see MakePlayer). So every bird has one player prefab, with all of its abilities.
+    // The AI prefab can be null, for birds that don't have one yet (see AIBirdBuilder).
+    GameObject GetBirdModel(BirdType type, bool isPlayer)
     {
-        // Get the model from Character Manager dependent on the bird type chosen
-        switch (type)
+        BirdData data = BirdDatabase.Get(type);
+        if (data == null || data.playerPrefab == null)
         {
-            case BirdType.PENGUIN:
-                if (!isPlayer) return cManager.PenguinAI;
-                return isKBM ? cManager.PenguinKBM : cManager.PenguinC;
-            case BirdType.SEAGULL:
-                if (!isPlayer) return cManager.SeagullAI;
-                return isKBM ? cManager.SeagullKBM : cManager.SeagullC;
-            case BirdType.LOVEBIRD:
-                if (!isPlayer) return cManager.LovebirdAI;
-                return isKBM ? cManager.LovebirdKBM : cManager.LovebirdC;
-            case BirdType.TOUCAN:
-                if (!isPlayer) return cManager.ToucanAI;
-                return isKBM ? cManager.ToucanKBM : cManager.ToucanC;
-            case BirdType.PUKEKO:
-                if (!isPlayer) return cManager.PukekoAI;
-                return isKBM ? cManager.PukekoKBM : cManager.PukekoC;
-            case BirdType.SCISSORTAIL:
-                if (!isPlayer) return cManager.ScissortailAI;
-                return isKBM ? cManager.ScissortailKBM : cManager.ScissortailC;
-            case BirdType.DODO:
-                if (!isPlayer) return cManager.DodoAI;
-                return isKBM ? cManager.DodoKBM : cManager.DodoC;
-            case BirdType.PELICAN:
-                if (!isPlayer) return cManager.PelicanAI;
-                return isKBM ? cManager.PelicanKBM : cManager.PelicanC;
-            case BirdType.CHICKEN:
-                if (!isPlayer) return cManager.ChickenAI;
-                return isKBM ? cManager.ChickenKBM : cManager.ChickenC;
-            case BirdType.OSTRICH:
-                if (!isPlayer) return cManager.OstrichAI;
-                return isKBM ? cManager.OstrichKBM : cManager.OstrichC;
-            case BirdType.CROW:
-                if (!isPlayer) return cManager.CrowAI;
-                return isKBM ? cManager.CrowKBM : cManager.CrowC;
-            case BirdType.EAGLE:
-                if (!isPlayer) return cManager.EagleAI;
-                return isKBM ? cManager.EagleKBM : cManager.EagleC;
-            case BirdType.KIWI:
-                if (!isPlayer) return cManager.KiwiAI;
-                return isKBM ? cManager.KiwiKBM : cManager.KiwiC;
-            case BirdType.OWL:
-                if (!isPlayer) return cManager.OwlAI;
-                return isKBM ? cManager.OwlKBM : cManager.OwlC;
-            case BirdType.MACAW:
-                if (!isPlayer) return cManager.MacawAI;
-                return isKBM ? cManager.MacawKBM : cManager.MacawC;
-            case BirdType.PHOENIX:
-                if (!isPlayer) return cManager.PhoenixAI;
-                return isKBM ? cManager.PhoenixKBM : cManager.PhoenixC;
-            case BirdType.ROBOPIGEON:
-                if (!isPlayer) return cManager.RobopigeonAI;
-                return isKBM ? cManager.RobopigeonKBM : cManager.RobopigeonC;
-            case BirdType.HUMMINGBIRD:
-                if (!isPlayer) return cManager.HummingbirdAI;
-                return isKBM ? cManager.HummingbirdKBM : cManager.HummingbirdC;
-            case BirdType.SHIMAENAGA:
-                if (!isPlayer) return cManager.ShimaenagaAI;
-                return isKBM ? cManager.ShimaenagaKBM : cManager.ShimaenagaC;
-            default:
-                if (!isPlayer) return cManager.PenguinAI;
-                return isKBM ? cManager.PenguinKBM : cManager.PenguinC;
+            Debug.LogError($"MultiplayerManager: {type} has no BirdData with a player prefab. Using Penguin instead.");
+            data = BirdDatabase.Get(BirdType.PENGUIN);
         }
+
+        return isPlayer ? data.playerPrefab : data.aiPrefab;
+    }
+
+    // The given bird as an AI, if it has an AI prefab, or else a random one
+    GameObject CreateAI(BirdType preferredBird, out BirdType birdType)
+    {
+        BirdData preferred = preferredBird != BirdType.OTHER ? BirdDatabase.Get(preferredBird) : null;
+        if (preferred != null && preferred.aiPrefab != null)
+        {
+            birdType = preferredBird;
+            return Instantiate(preferred.aiPrefab);
+        }
+
+        return CreateRandomAI(out birdType);
+    }
+
+    // An AI bird to fill an empty slot. Online, only birds with an AI prefab can be used (see AIBirdBuilder).
+    GameObject CreateRandomAI(out BirdType birdType)
+    {
+        bool online = !DataTransferManager.isLocal;
+        List<BirdData> candidates = BirdDatabase.Instance.birds
+            .Where(data => data != null && data.birdType != BirdType.OTHER && data.playerPrefab != null
+                && (data.aiPrefab != null || !online))
+            .ToList();
+
+        BirdData chosen = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+        birdType = chosen.birdType;
+
+        if (chosen.aiPrefab != null)
+            return Instantiate(chosen.aiPrefab);
+
+        // A template for the AI's settings, from a bird that has a proper AI prefab
+        GameObject template = BirdDatabase.Instance.birds.FirstOrDefault(data => data != null && data.aiPrefab != null)?.aiPrefab;
+        return AIBirdBuilder.CreateFromPlayerPrefab(chosen.playerPrefab, template);
     }
 
     void MakePlayer(GameObject player, int playerIndex)
@@ -636,7 +725,7 @@ public class MultiplayerManager : NetworkBehaviour
         // Local or online multiplayer components
         if (GameManager.Instance.isLocal)
         {
-            // Not every prefab has these. The KBM birds never go online, for example.
+            // Switched off for local play (they only matter online)
             if (player.TryGetComponent(out NetworkTransform networkTransform)) networkTransform.enabled = false;
             if (player.TryGetComponent(out PlayerNetworkController networkController)) networkController.enabled = false;
         }
@@ -659,6 +748,9 @@ public class MultiplayerManager : NetworkBehaviour
             // Court side is based on the team arrangement,
             // not simply whether playerIndex < 2.
             ballInteract.onLeft = onLeft;
+
+            // Stats and ability timings come from the bird's BirdData, the same numbers the menus show
+            BirdDatabase.Get(ballInteract.GetBirdType())?.ApplyTo(player);
         }
 
         // Spawn
@@ -737,26 +829,20 @@ public class MultiplayerManager : NetworkBehaviour
         }
     }
 
-    void MakeAI(int playerIndex)
+    // An AI in a player slot. Plays preferredBird if it has an AI prefab, or a random bird. Returns null if it
+    // couldn't be made.
+    GameObject MakeAI(int playerIndex, BirdType preferredBird = BirdType.OTHER)
     {
-        // Random bird
+        // Their bird, or a random one
 
-        BirdType birdType =
-            (BirdType)(int)(UnityEngine.Random.value * 11);
+        GameObject ai = CreateAI(preferredBird, out BirdType birdType);
 
-        GameObject aiModel =
-            GetBirdModel(birdType, false, false);
-
-        // Fallback if AI model does not exist.
-        if (aiModel == null)
+        // Fallback if the AI could not be made
+        if (ai == null)
         {
-            aiModel = cManager.PenguinAI;
             birdType = BirdType.PENGUIN;
+            ai = Instantiate(GetBirdModel(BirdType.PENGUIN, false));
         }
-
-        // Create AI
-
-        GameObject ai = Instantiate(aiModel);
 
         if (!ai.activeInHierarchy)
             ai.SetActive(true);
@@ -771,7 +857,7 @@ public class MultiplayerManager : NetworkBehaviour
                 $"{playerIndex + 1} has no AIBehavior."
             );
 
-            return;
+            return null;
         }
 
         // Determine physical spawn slot
@@ -782,6 +868,9 @@ public class MultiplayerManager : NetworkBehaviour
 
         aiBehavior.onLeft = onLeft;
         aiBehavior.playerID = playerIndex;
+
+        // Stats and ability timings come from the bird's BirdData, the same numbers the menus show
+        BirdDatabase.Get(birdType)?.ApplyTo(ai);
 
     // Difficulty
 
@@ -822,7 +911,7 @@ public class MultiplayerManager : NetworkBehaviour
             );
 
             Destroy(ai);
-            return;
+            return null;
         }
 
         ai.transform.position =
@@ -849,6 +938,7 @@ public class MultiplayerManager : NetworkBehaviour
 
             onlineRoster[playerIndex] = new OnlineRosterEntry
             {
+                filled = true,
                 bird = netObj,
                 birdType = birdType,
                 onLeft = onLeft,
@@ -896,6 +986,8 @@ public class MultiplayerManager : NetworkBehaviour
                 (playerIndex, birdType)
             );
         }
+
+        return ai;
     }
 
     // Team arrangement / spawn mapping

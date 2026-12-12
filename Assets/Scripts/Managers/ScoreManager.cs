@@ -108,11 +108,15 @@ public class ScoreManager : NetworkBehaviour
     private Coroutine side1ScoreBounceCoroutine;
     private Coroutine side2ScoreBounceCoroutine;
 
-    private bool leftLastScored;
+    // The serve goes to the other team every few points, whoever wins them, like ping pong. Swapping only when the
+    // other team won the point (like real volleyball) let a new player get stuck serving and losing over and over.
+    private const int pointsPerServeTurn = 2;
+    private int pointsThisServeTurn;
     private bool inPlay;
     private bool outCheckPending; // guard against multiple outCheck coroutines
     private bool pointIntercepted;
     private float lastInterceptTime = -10f; // When a defensive ability last saved a landing
+    private Vector3 outLandingPoint; // Where the ball first touched out, for the OUT / TOUCH marker
 
     private GameObject lastPhysicalTouchLocal;
     private NetworkVariable<ulong> lastPhysicalTouchNet = new();
@@ -176,9 +180,11 @@ public class ScoreManager : NetworkBehaviour
         mainCamera.enabled = true;
         mainCamera.GetComponent<AudioListener>().enabled = true;
 
-        // Make sure main UI stuff is enabled
-        scoreboard.SetActive(true);
+        // Make sure main UI stuff is enabled (no scoreboard in the training court)
+        scoreboard.SetActive(!TrainingCourt.IsActive);
         birdBars.SetActive(true);
+        StartCoroutine(ShowBirdBarsAfterCountdown());
+        MakeScoreboardSeeThroughOverBall();
 
         // Set the score text to 0. Everything after this is gameplay, which online is only for the host
         side1ScoreUI.text = "0";
@@ -191,7 +197,7 @@ public class ScoreManager : NetworkBehaviour
         // Set the scores to 0, right to serve, and the ball is in play
         side1Score = 0;
         side2Score = 0;
-        leftLastScored = false;
+        pointsThisServeTurn = 0;
         inPlay = true;
 
         // Initializes events for when the left or right side scores
@@ -209,6 +215,39 @@ public class ScoreManager : NetworkBehaviour
         {
             Debug.Log("Gamesettings loaded.");
         }
+    }
+
+    // Fades the scoreboard when a high ball is behind it. Its parts are checked too, since the set numbers and serve
+    // indicators stick out past its edges.
+    private void MakeScoreboardSeeThroughOverBall()
+    {
+        if (scoreboard.GetComponent<SeeThroughOverBall>() != null) return;
+
+        SeeThroughOverBall seeThrough = scoreboard.AddComponent<SeeThroughOverBall>();
+        seeThrough.AddArea(scoreboard.transform as RectTransform);
+        foreach (Transform part in scoreboard.transform)
+        {
+            seeThrough.AddArea(part as RectTransform);
+        }
+    }
+
+    private const float birdBarsFadeSeconds = 0.4f;
+
+    // Keeps the bird cards hidden during the intro and fades them in on GO. They're only made see-through so their
+    // cooldowns keep running.
+    private IEnumerator ShowBirdBarsAfterCountdown()
+    {
+        if (!birdBars.TryGetComponent(out CanvasGroup birdBarsGroup)) birdBarsGroup = birdBars.AddComponent<CanvasGroup>();
+        birdBarsGroup.alpha = 0f;
+
+        yield return new WaitUntil(() => GameManager.Instance != null && GameManager.IsCountdownComplete());
+
+        for (float elapsed = 0f; elapsed < birdBarsFadeSeconds; elapsed += Time.unscaledDeltaTime)
+        {
+            birdBarsGroup.alpha = elapsed / birdBarsFadeSeconds;
+            yield return null;
+        }
+        birdBarsGroup.alpha = 1f;
     }
 
     // Checking to see if the ball hits the court on either side
@@ -240,6 +279,7 @@ public class ScoreManager : NetworkBehaviour
             side2Score += 1;
             UpdateScoreDisplay(side2ScoreUI, side2Score);
             inPlay = false;
+            ShowPointCall(PointCall.In, collision.GetContact(0).point);
             // Debug.Log("side 2 scored! points: " + side2Score);
             RightScored.Invoke();
             StartCoroutine(PlaySounds(false));
@@ -266,6 +306,7 @@ public class ScoreManager : NetworkBehaviour
             side1Score += 1;
             UpdateScoreDisplay(side1ScoreUI, side1Score);
             inPlay = false;
+            ShowPointCall(PointCall.In, collision.GetContact(0).point);
             // Debug.Log("side 1 scored! points: " + side1Score);
             LeftScored.Invoke();
             StartCoroutine(PlaySounds(true));
@@ -276,6 +317,7 @@ public class ScoreManager : NetworkBehaviour
         else if (collision.gameObject.CompareTag("Out") && inPlay && !outCheckPending)
         {
             outCheckPending = true;
+            outLandingPoint = collision.GetContact(0).point;
             StartCoroutine(outCheck());
         }
     }
@@ -336,6 +378,12 @@ public class ScoreManager : NetworkBehaviour
             if (!TryGetSide(touchSource, out bool touchedByLeft))
                 touchedByLeft = gameManager.leftAttack;
 
+            // OUT if the team that played the ball hit it out. TOUCH if the other team touched it on the way (a block,
+            // or the ball bouncing off one of them), which is why that team loses the point.
+            bool touched = gameManager.gameState == GameManager.GameState.Blocked
+                || (TryGetSide(gameManager.lastHit, out bool lastHitterOnLeft) && lastHitterOnLeft != touchedByLeft);
+            PointCall call = touched ? PointCall.Touch : PointCall.Out;
+
             {
                 Vector3 contactPoint = ballRb != null
                     ? ballRb.position
@@ -357,6 +405,8 @@ public class ScoreManager : NetworkBehaviour
                     inPlay = false;
                     lastPhysicalTouch = null;
 
+                    ShowPointCall(call, outLandingPoint);
+
                     // Same as a point scored on the court, so score listeners (e.g. Ostrich) hear about it
                     RightScored.Invoke();
                     StartCoroutine(PlaySounds(false));
@@ -368,6 +418,7 @@ public class ScoreManager : NetworkBehaviour
                     UpdateScoreDisplay(side1ScoreUI, side1Score);
                     inPlay = false;
                     lastPhysicalTouch = null;
+                    ShowPointCall(call, outLandingPoint);
 
                     LeftScored.Invoke();
                     StartCoroutine(PlaySounds(true));
@@ -386,6 +437,7 @@ public class ScoreManager : NetworkBehaviour
         if (!NetworkSession.HasAuthority || !inPlay || outCheckPending) return;
 
         outCheckPending = true;
+        outLandingPoint = transform.position;
         StartCoroutine(outCheck());
     }
 
@@ -461,9 +513,16 @@ public class ScoreManager : NetworkBehaviour
         // Set game manager state to end of point
         GameManager.Instance.gameState = GameManager.GameState.PointEnd;
 
+        // Nobody wins in the training court's free practice
+        if (TrainingCourt.IsActive)
+        {
+            StartCoroutine(StartNextPoint(leftJustScored));
+            return;
+        }
+
         // Read settings (use defaults if GameSettings not present)
         int pointsPerSet = 15;
-        int finalSetPoints = 15;
+        int finalSetPoints = 10;
         int bestOf = 3;
 
         if (GameSettings.Instance != null)
@@ -473,8 +532,9 @@ public class ScoreManager : NetworkBehaviour
             bestOf = GameSettings.Instance.BestOfSets > 0 ? GameSettings.Instance.BestOfSets : bestOf;
         }
 
+        // The deciding set is shorter, but only when there's more than one set (a single set is a normal-length one)
         int totalSetsPlayed = side1SetsWon + side2SetsWon;
-        bool isFinalSet = totalSetsPlayed == bestOf - 1;
+        bool isFinalSet = bestOf > 1 && totalSetsPlayed == bestOf - 1;
         int targetPoints = isFinalSet ? finalSetPoints : pointsPerSet;
 
         if (side1Score >= targetPoints && side1Score - side2Score >= 2)
@@ -537,22 +597,25 @@ public class ScoreManager : NetworkBehaviour
         pointIntercepted = false;
         lastPhysicalTouch = null;
 
-        // Check for rotation of server
-        if (leftJustScored != leftLastScored)
+        // Hand the serve to the other team every pointsPerServeTurn points. RotateServer always moves it across the net
+        // (right 1, left 1, right 2, left 2), so each team's two birds take turns serving too.
+        pointsThisServeTurn++;
+        if (pointsThisServeTurn >= pointsPerServeTurn)
         {
+            pointsThisServeTurn = 0;
             GameManager.RotateServer();
-            leftLastScored = !leftLastScored;
         }
+        bool leftServing = TryGetSide(GameManager.Instance.server, out bool serverOnLeft) && serverOnLeft;
 
         // Updates UI For Which Side is Serving
-        UpdateServeIndicator(leftJustScored);
-        if (NetworkSession.IsServer) UpdateServeIndicatorRpc(leftJustScored);
+        UpdateServeIndicator(leftServing);
+        if (NetworkSession.IsServer) UpdateServeIndicatorRpc(leftServing);
 
         // Wait 3 seconds
         yield return new WaitForSeconds(3.0f);
 
         // Start the next point
-        GameManager.Instance.leftAttack = leftLastScored;
+        GameManager.Instance.leftAttack = leftServing;
         GameManager.NextPoint();
         inPlay = true;
     }
@@ -579,16 +642,16 @@ public class ScoreManager : NetworkBehaviour
         side2ScoreUI.text = "0";
         side1SetUI.text = "0";
         side2SetUI.text = "0";
-        leftLastScored = false;
+        pointsThisServeTurn = 0;
         inPlay = true;
     }
 
     // Updates the Indicator on scorebug for which team is currently serving
-    void UpdateServeIndicator(bool leftJustScored)
+    void UpdateServeIndicator(bool leftServing)
     {
         if (side1ServeIndicator != null && side2ServeIndicator != null)
         {
-            if (leftJustScored)
+            if (leftServing)
             {
                 side1ServeIndicator.SetActive(true);
                 side2ServeIndicator.SetActive(false);
@@ -687,10 +750,23 @@ public class ScoreManager : NetworkBehaviour
         StartCoroutine(TransitionToEnd(leftSideJustWon));
     }
 
-    [Rpc(SendTo.NotServer)]
-    private void UpdateServeIndicatorRpc(bool leftJustScored)
+    // Drops the IN / OUT / TOUCH marker over where the ball landed, on every machine
+    private void ShowPointCall(PointCall call, Vector3 landingPoint)
     {
-        UpdateServeIndicator(leftJustScored);
+        PointCallIndicator.Show(call, landingPoint);
+        if (NetworkSession.IsServer) ShowPointCallRpc(call, landingPoint);
+    }
+
+    [Rpc(SendTo.NotServer)]
+    private void ShowPointCallRpc(PointCall call, Vector3 landingPoint)
+    {
+        PointCallIndicator.Show(call, landingPoint);
+    }
+
+    [Rpc(SendTo.NotServer)]
+    private void UpdateServeIndicatorRpc(bool leftServing)
+    {
+        UpdateServeIndicator(leftServing);
     }
 
     private IEnumerator TransitionToEnd(bool leftSideJustWon)

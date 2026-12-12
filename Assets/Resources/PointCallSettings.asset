@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66df4cd468ba82a29b3090b378e6d7c1, type: 3}
+  m_Name: PointCallSettings
+  m_EditorClassIdentifier: 
+  markerSprite: {fileID: 21300000, guid: 54627519faf78f7449c84506fac50f09, type: 3}
+  markerColor: {r: 0.922, g: 0.886, b: 0.271, a: 1}
+  markerWidth: 1.8
+  font: {fileID: 11400000, guid: 1dd419e8db50d8d4a9efe39a8fd5a713, type: 2}
+  fontMaterial: {fileID: 2100000, guid: 1d4555b21ad4602c242ad242b4f5391c, type: 2}
+  textColor: {r: 1, g: 1, b: 1, a: 1}
+  fontSize: 7
+  textHeight: 0.66
+  inText: IN
+  outText: OUT
+  touchText: TOUCH
+  floatHeight: 0.6
+  dropHeight: 3
+  dropTime: 0.45
+  fadeInTime: 0.3
+  fadeOutTime: 0.35
+  bobAmount: 0.12
+  bobSpeed: 0.6

@@ -19,7 +19,9 @@ public class PlayerNetworkController : NetworkBehaviour
         public bool blockPressed;
         public bool defAbilityPressed;
         public bool offAbilityPressed;
+        public bool readyPressed; // The training court's ready button
         public Vector2 interactionDirection;
+        public bool usingKeyboard; // For showing the right buttons in the training court
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -30,17 +32,23 @@ public class PlayerNetworkController : NetworkBehaviour
             serializer.SerializeValue(ref blockPressed);
             serializer.SerializeValue(ref defAbilityPressed);
             serializer.SerializeValue(ref offAbilityPressed);
+            serializer.SerializeValue(ref readyPressed);
             serializer.SerializeValue(ref interactionDirection);
+            serializer.SerializeValue(ref usingKeyboard);
         }
 
         // Button presses only last one frame, so they cannot be dropped while waiting for the next send
-        public bool HasButtonPress => defActionPressed || offActionPressed || blockPressed || defAbilityPressed || offAbilityPressed;
+        public bool HasButtonPress => defActionPressed || offActionPressed || blockPressed || defAbilityPressed || offAbilityPressed || readyPressed;
 
         public bool SameHeldInputAs(PlayerInputData other)
         {
-            return move == other.move && jumpHeld == other.jumpHeld && interactionDirection == other.interactionDirection;
+            return move == other.move && jumpHeld == other.jumpHeld && interactionDirection == other.interactionDirection
+                && usingKeyboard == other.usingKeyboard;
         }
     }
+
+    // Host only: whether this player was last using the keyboard
+    public bool UsingKeyboard { get; private set; }
 
     private CharacterMovement characterMovement;
     private BallInteract ballInteract;
@@ -55,6 +63,7 @@ public class PlayerNetworkController : NetworkBehaviour
     // A client can own two of these at once (its hidden bird and Phoenix's chicken standing in for it),
     // and both see the same press of pause. Without this they'd open and then close the menu in one frame.
     private static int lastPauseToggleFrame = -1;
+    private bool waitForJumpRelease; // Set while paused, until jump is let go of
 
     public override void OnNetworkSpawn()
     {
@@ -126,6 +135,9 @@ public class PlayerNetworkController : NetworkBehaviour
         // Phoenix's Burn Ball deactivates the bird while its owner controls a chicken instead
         if (!gameObject.activeInHierarchy) return;
 
+        UsingKeyboard = inputData.usingKeyboard;
+        if (inputData.readyPressed && ballInteract != null) TrainingCourt.ReadyPressed(ballInteract);
+
         // Character movement
         if (characterMovement != null)
         {
@@ -143,7 +155,7 @@ public class PlayerNetworkController : NetworkBehaviour
         }
 
         // Ability interaction. Phoenix's chicken has no abilities, so it has no BirdAbilityInput either
-        if (birdAbilityInput != null)
+        if (birdAbilityInput != null && !TrainingCourt.AbilitiesLocked)
         {
             if (inputData.defAbilityPressed) birdAbilityInput.ActivateDefensive();
             if (inputData.offAbilityPressed) birdAbilityInput.ActivateOffensive();
@@ -160,21 +172,30 @@ public class PlayerNetworkController : NetworkBehaviour
     /// </summary>
     private void ReadInput(bool paused)
     {
+        pendingInput.usingKeyboard = LocalPlayerDevices.KeyboardUsedLast;
+
         if (paused)
         {
             pendingInput.move = Vector2.zero;
             pendingInput.jumpHeld = false;
             pendingInput.interactionDirection = Vector2.zero;
+
+            // The press of A or Space that picks Resume would otherwise also make the bird jump
+            waitForJumpRelease = true;
             return;
         }
 
+        bool jumpHeld = actions["Jump"].IsPressed();
+        if (!jumpHeld) waitForJumpRelease = false;
+
         pendingInput.move = actions["Move"].ReadValue<Vector2>();
-        pendingInput.jumpHeld = actions["Jump"].IsPressed();
+        pendingInput.jumpHeld = jumpHeld && !waitForJumpRelease;
         pendingInput.interactionDirection = actions["Direction"].ReadValue<Vector2>();
         pendingInput.defActionPressed |= actions["Defensive Action"].WasPressedThisFrame();
         pendingInput.offActionPressed |= actions["Offensive Action"].WasPressedThisFrame();
         pendingInput.blockPressed |= actions["Block"].WasPressedThisFrame();
         pendingInput.defAbilityPressed |= actions["Defensive Ability"].WasPressedThisFrame();
         pendingInput.offAbilityPressed |= actions["Offensive Ability"].WasPressedThisFrame();
+        pendingInput.readyPressed |= actions["Reset"].WasPressedThisFrame();
     }
 }

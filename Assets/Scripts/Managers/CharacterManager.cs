@@ -1,5 +1,7 @@
 using UnityEngine;
 
+// No longer used: each bird's prefabs are set in its BirdData (Characters/CharacterData), which is what the
+// match spawns from. Kept only so the game scenes that still have this component don't show a missing script.
 public class CharacterManager : MonoBehaviour
 {
     [Header("Penguin")]

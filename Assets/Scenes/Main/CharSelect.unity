@@ -1967,9 +1967,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0294726ef848e524b985e13355dbb87f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  PointsPerSet: 25
+  PointsPerSet: 15
   BestOfSets: 3
-  FinalSetPoints: 15
+  FinalSetPoints: 10
   CurrentBotDifficulty: 2
   CurrentTeamArrangement: 0
   BeachEnabled: 1
@@ -8262,7 +8262,7 @@ MonoBehaviour:
     m_SelectOnUp: {fileID: 0}
     m_SelectOnDown: {fileID: 336894330}
     m_SelectOnLeft: {fileID: 0}
-    m_SelectOnRight: {fileID: 336894330}
+    m_SelectOnRight: {fileID: 1450339476}
   m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 0, g: 0.03921604, b: 1, a: 0}

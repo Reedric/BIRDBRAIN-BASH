@@ -178,9 +178,9 @@ public class NetworkFx : NetworkBehaviour
             Instance.SetStunLoopRpc(netObj, playing);
     }
 
-    public static void ForwardHitEffect(HitEffects.HitType hitType, int playerIndex)
+    public static void ForwardHitEffect(HitEffects.HitType hitType, int playerIndex, Vector3 position)
     {
-        if (CanForward) Instance.PlayHitEffectRpc(hitType, playerIndex);
+        if (CanForward) Instance.PlayHitEffectRpc(hitType, playerIndex, position);
     }
 
     public static void ForwardHud(HudEvent hudEvent, int playerIndex, float first = 0f, float second = 0f, bool flag = false)
@@ -368,9 +368,9 @@ public class NetworkFx : NetworkBehaviour
     }
 
     [Rpc(SendTo.NotServer)]
-    private void PlayHitEffectRpc(HitEffects.HitType hitType, int playerIndex)
+    private void PlayHitEffectRpc(HitEffects.HitType hitType, int playerIndex, Vector3 position)
     {
-        if (HitEffects.Instance != null) HitEffects.Instance.PlayEffect(hitType, playerIndex);
+        if (HitEffects.Instance != null) HitEffects.Instance.PlayEffect(hitType, playerIndex, position);
     }
 
     [Rpc(SendTo.NotServer)]
@@ -638,9 +638,17 @@ public static class AnimatorNetworkExtensions
     // bools and floats on its own, but only sends a trigger if the trigger is set through it.
     public static void SetTriggerSynced(this Animator animator, string trigger)
     {
-        NetworkAnimator networkAnimator = NetworkSession.IsServer ? animator.GetComponentInParent<NetworkAnimator>() : null;
+        if (animator == null) return;
 
-        if (networkAnimator != null && networkAnimator.IsSpawned) networkAnimator.SetTrigger(trigger);
+        // Not every bird has an animation for every action (a trigger it doesn't have would only log a warning)
+        if (!BirdAnimation.HasParameter(animator, trigger)) return;
+
+        NetworkAnimator networkAnimator = NetworkSession.IsServer ? animator.GetComponentInParent<NetworkAnimator>() : null;
+        if (networkAnimator != null && !networkAnimator.IsSpawned) networkAnimator = null;
+
+        BirdAnimation.PrepareActionTrigger(animator, networkAnimator, trigger);
+
+        if (networkAnimator != null) networkAnimator.SetTrigger(trigger);
         else animator.SetTrigger(trigger);
     }
 }

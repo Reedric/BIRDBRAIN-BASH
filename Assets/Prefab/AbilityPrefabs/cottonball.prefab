@@ -4969,12 +4969,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7c4be0d4314a1e74b9ac22f89dc1e0dc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  bounceForce: 12
-  minimumUpwardForce: 3
-  randomHorizontalForce: 5
+  bounceForce: 9
+  sideBounceSpeed: 8
+  sideBounceHop: 2
   squashAmount: 0.6
   stretchAmount: 1.4
-  squashDuration: 4
+  squashDuration: 0.12
   touchSound: 6
   poofVFXPrefab: {fileID: 3499421978768982111, guid: 1ff8e1793b226d74fa57c201f581304c, type: 3}
   poofVFXLifetime: 2
