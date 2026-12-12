@@ -102,6 +102,11 @@ public abstract class BirdAbility : MonoBehaviour
                 BeginCooldown();
 
             Debug.Log($"[BirdAbility] {GetType().Name} activated successfully.");
+
+            // Update the StatManager
+            int playerID = GetComponent<BallInteract>().playerID; // Can do this bc AI's don't use abilities, but when that happens change this line to account for that
+            StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.AbilityUse);
+            
             return true;
         }
 

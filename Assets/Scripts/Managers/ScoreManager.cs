@@ -425,6 +425,39 @@ public class ScoreManager : NetworkBehaviour
     // After each score, check the win conditions for both sides
     void CheckWinSet(bool leftJustScored)
     {
+        // Get the state of the game for when the point ended and the side of the player who last interacted
+        GameManager.GameState pointState = GameManager.Instance.gameState;
+        BallInteract ballInt = GameManager.Instance.lastHit.GetComponent<BallInteract>();
+        bool onLeft;
+        if (ballInt == null)
+        {
+            onLeft = GameManager.Instance.lastHit.GetComponent<AIBehavior>().onLeft;
+        }
+        else
+        {
+            onLeft = ballInt.onLeft;
+        }
+
+        // If the ball was spiked, blocked, or served AND the player did not score on themselves,
+        // it counts towards their stat sheet
+        if ((pointState == GameManager.GameState.Spiked || pointState == GameManager.GameState.Blocked
+            || pointState == GameManager.GameState.Served) && onLeft == leftJustScored)
+        {
+            // Get the player index of the player/AI that just scored
+            int pIndex;
+            if (ballInt == null)
+            {
+                pIndex = GameManager.Instance.lastHit.GetComponent<AIBehavior>().playerID;
+            }
+            else
+            {
+                pIndex = ballInt.playerID;
+            }
+
+            // Update the stat manager
+            StatManager.Instance.UpdateStats(pIndex, StatManager.InteractionType.Scored);
+        }
+        
         // Set game manager state to end of point
         GameManager.Instance.gameState = GameManager.GameState.PointEnd;
 

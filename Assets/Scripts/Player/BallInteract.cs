@@ -129,7 +129,7 @@ public class BallInteract : NetworkBehaviour
             ballRb.useGravity = false;
         }
 
-        CheckState();
+        CheckState(false);
 
         // Button presses only count for one frame, the same as WasPressedThisFrame in a local match
         defActionPressed = false;
@@ -138,7 +138,7 @@ public class BallInteract : NetworkBehaviour
     }
 
     // Check the game state in relation to the player
-    private void CheckState()
+    private void CheckState(bool collisionWithBall)
     {
         // Some birds that hit the ball have no PlayerInput of their own, like 31RD's mini 31RD (it's an AI).
         // Treat them as never pressing anything.
@@ -155,6 +155,11 @@ public class BallInteract : NetworkBehaviour
             bool defPressed = GameManager.Instance.isLocal ? playerInput.actions["Defensive Action"].WasPressedThisFrame() : defActionPressed;
             bool offPressed = GameManager.Instance.isLocal ? playerInput.actions["Offensive Action"].WasPressedThisFrame() : offActionPressed;
             bool bloPressed = GameManager.Instance.isLocal ? playerInput.actions["Block"].WasPressedThisFrame() : blockPressed;
+
+            // A collision with the ball acts as if an input was pressed
+            if (!defPressed && collisionWithBall) defPressed = true;
+            if (!offPressed && collisionWithBall) offPressed = true;
+            if (!bloPressed && collisionWithBall) bloPressed = true;
 
             // Check the game state
             switch (GameManager.Instance.gameState)
@@ -266,7 +271,7 @@ public class BallInteract : NetworkBehaviour
                     }
                     // If this player is the one serving and they press the serve button, serve the ball
                     // Only allow serve if countdown has finished showing "GO"
-                    if (offPressed)
+                    if (offPressed && !collisionWithBall)
                     {
                         // Consume input from server rpc
                         if (!GameManager.Instance.isLocal) offActionPressed = false;
@@ -382,6 +387,9 @@ public class BallInteract : NetworkBehaviour
         {
             animator.SetTriggerSynced("Bump");
         }
+
+        // Update the StatManager
+        StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.Bump);
     }
 
     // Set the ball
@@ -434,6 +442,9 @@ public class BallInteract : NetworkBehaviour
         {
             animator.SetTriggerSynced("Set");
         }
+
+        // Update the StatManager
+        StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.Set);
     }
 
     // Spike the ball
@@ -496,6 +507,9 @@ public class BallInteract : NetworkBehaviour
 
         // Fire any offensive ability that was armed before this spike (e.g. Penguin, Phoenix).
         GetComponent<BirdAbilityController>()?.TryTriggerArmedAbility(AbilitySlot.Offensive);
+
+        // Update the StatManager
+        StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.Spike);
     }
 
     public void ServeBall()
@@ -544,6 +558,12 @@ public class BallInteract : NetworkBehaviour
         {
             animator.SetTriggerSynced("Spike");
         }
+
+        // Update the StatManager
+        StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.Serve);
+
+        // Ensure that the scoreboard closes upon serving
+        if (StatManager.Instance.scoreboard.activeInHierarchy) StatManager.Instance.ToggleScoreboard();
     }
 
     public void BlockBall()
@@ -590,7 +610,16 @@ public class BallInteract : NetworkBehaviour
             GameManager.Instance.gameState = GameManager.GameState.Blocked;
             GameManager.Instance.lastHit = gameObject;
             GameManager.Instance.leftAttack = onLeft;
+
+            // Update the StatManager
+            StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.Block);
         }
+        else
+        {
+            // Update the StatManager
+            StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.BlockTouch);
+        }
+        
         if (animator != null)
         {
             animator.SetTriggerSynced("Block");
@@ -729,5 +758,25 @@ public class BallInteract : NetworkBehaviour
     {
         while (BallManager.Instance == null) yield return null;
         Debug.Log(BallManager.Instance.gameObject.GetComponent<Rigidbody>());
+    }
+
+    void OnCollisionEnter(Collision collision)
+    {
+        // Check if the player just collided with the ball
+        if (collision.gameObject.Equals(BallManager.Instance.gameObject))
+        {
+            // Call check state to see if the collision will trigger a hit
+            CheckState(true);
+        }
+    }
+
+    public void OnShowScoreboard()
+    {
+        // If it is the beginning or end of a point and the match countdown is not happening, toggle the scoreboard
+        if ((GameManager.Instance.gameState == GameManager.GameState.PointStart || GameManager.Instance.gameState == GameManager.GameState.PointEnd)
+            && GameManager.IsCountdownComplete())
+        {
+            StatManager.Instance.ToggleScoreboard();
+        }
     }
 }

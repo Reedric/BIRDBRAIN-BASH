@@ -580,7 +580,7 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "ShowOverlay",
+                    "name": "ShowScoreboard",
                     "type": "Button",
                     "id": "c1568914-884f-4d55-9339-0fd4762c4d92",
                     "expectedControlType": "",
@@ -1037,18 +1037,18 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "ShowOverlay",
+                    "action": "ShowScoreboard",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
                 {
                     "name": "",
                     "id": "bdb01da8-2614-4e76-889f-1adafcf9aee8",
-                    "path": "<Gamepad>/buttonNorth",
+                    "path": "<Gamepad>/select",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
-                    "action": "ShowOverlay",
+                    "action": "ShowScoreboard",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }
