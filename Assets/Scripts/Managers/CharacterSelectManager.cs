@@ -607,6 +607,13 @@ public class CharacterSelectManager : MonoBehaviour
 
                 if (pad.aButton.wasPressedThisFrame) PressTarget(playerIndex, state);
 
+                else if (pad.xButton.wasPressedThisFrame)
+                {
+                    CheckOverlayToggle(playerIndex);
+                }
+
+                if (!isOnline && pad.startButton.wasPressedThisFrame)
+                    playerReady[playerIndex] = !playerReady[playerIndex];
                 // Start does the same as the Start Game button, once everyone has picked a bird
                 bool settingsOpen = matchSettings != null && matchSettings.IsMenuOpen;
                 if (!isOnline && !settingsOpen && pad.startButton.wasPressedThisFrame)
@@ -1524,24 +1531,7 @@ public class CharacterSelectManager : MonoBehaviour
         if (playerIndex < 0 || playerIndex >= playerInputStates.Count)
             return;
 
-        Gamepad gamepad = playerInputStates[playerIndex].device as Gamepad;
-        if (gamepad == null)
-            return;
-
-        // Y opens and closes the match settings overlay for this player.
-        if (gamepad.yButton.wasPressedThisFrame && matchSettings != null)
-        {
-            matchSettings.ToggleForPlayer(playerIndex);
-            return;
-        }
-
-        // If player pressed the overlay button, toggle the bird details panel.
-        bool action = gamepad.xButton.wasPressedThisFrame;
-
-        if (action)
-        {
-            GetPlayerOverlay(playerIndex).alpha = 1 - GetPlayerOverlay(playerIndex).alpha;
-        }
+        GetPlayerOverlay(playerIndex).alpha = 1 - GetPlayerOverlay(playerIndex).alpha;
     }
 
     public void BeginMatch()

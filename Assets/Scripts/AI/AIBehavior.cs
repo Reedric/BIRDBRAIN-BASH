@@ -699,6 +699,9 @@ public class AIBehavior : MonoBehaviour
             // Debug.Log("Setting Bump trigger!");
             animator.SetTriggerSynced("Bump");
         }
+
+        // Update the StatManager
+        StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.Bump);
     }
 
     // Setting the ball
@@ -760,6 +763,9 @@ public class AIBehavior : MonoBehaviour
         {
             animator.SetTriggerSynced("Set");
         }
+
+        // Update the StatManager
+        StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.Set);
     }
 
     // Spiking the ball
@@ -822,6 +828,9 @@ public class AIBehavior : MonoBehaviour
         {
             animator.SetTriggerSynced("Spike");
         }
+
+        // Update the StatManager
+        StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.Spike);
     }
 
     // Serving the ball
@@ -886,6 +895,12 @@ public class AIBehavior : MonoBehaviour
         
         // Reset timer for serve
         timeTilServe = 2.0f;
+
+        // Update the StatManager
+        StatManager.Instance.UpdateStats(playerID, StatManager.InteractionType.Serve);
+
+        // Ensure that the scoreboard closes upon serving
+        if (StatManager.Instance.scoreboard.activeInHierarchy) StatManager.Instance.ToggleScoreboard();
     }
 
     // Setting the ball's velocity after interacting with it
